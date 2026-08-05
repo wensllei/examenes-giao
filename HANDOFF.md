@@ -421,6 +421,30 @@ calificar a alguien que nunca presentó. Corregido:
   upsert al momento de "Guardar y continuar", no hay guardado por lotes al final — no
   se tocó código para esto, solo se verificó que ya era así.
 
+## 13. Email: causa raíz resuelta, pero el bloqueo del hosting no se levanta solo (2026-08-06)
+
+- El usuario cambió la contraseña de `jrubio@inaciep.mx` la noche del 2026-08-05.
+  **Confirmado con Track Delivery: el spam se detuvo por completo** — todos los envíos
+  de `jrubio@inaciep.mx` quedaron fechados el 4 de agosto entre 14:57–14:59, ninguno el
+  5 de agosto. La cuenta comprometida ya no es el problema.
+- **Pero el bloqueo del dominio (`Domain inaciep.mx has exceeded the max defers and
+  failures per hour (100/100)`) sigue activo casi 24h después**, afectando correo
+  legítimo nuevo (`notificaciones@inaciep.mx`, `no-reply@inaciep.mx` — ambos con el
+  mismo error hoy 5 de agosto). **Conclusión importante:** este límite de cPanel NO es
+  una ventana móvil de 1 hora que se limpia sola — es un "Suspend Outgoing Email" que,
+  una vez disparado, se queda activo hasta que alguien con acceso a **WHM** (nivel
+  servidor, por encima del cPanel normal del usuario) lo reinicia manualmente. El
+  usuario confirmó que no tiene acceso a WHM — hay que pedírselo al soporte del
+  hosting (Neubox, según el SPF).
+- Se le dio al usuario un mensaje de soporte listo para copiar/pegar pidiendo
+  específicamente el reinicio del límite, explicando que la causa (cuenta comprometida)
+  ya está resuelta.
+- **Estado: esperando respuesta del hosting.** No hay nada más que hacer del lado del
+  código — `scripts/test-smtp.mjs wensllei@gmail.com` sigue siendo la forma de
+  reverificar en cuanto el usuario confirme que el hosting levantó el bloqueo. No
+  seguir insistiendo en probar envíos mientras tanto, es ruido inútil contra el mismo
+  bloqueo.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
