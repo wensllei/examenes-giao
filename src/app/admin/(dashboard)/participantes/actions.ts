@@ -1,0 +1,191 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/supabase/require-admin";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { crearSesionSiNecesario } from "@/lib/exam/credenciales";
+
+export type ParticipanteFormState = { error: string | null };
+
+const TIPOS_ESTUDIANTE = ["R", "S"] as const;
+const FORMAS_PAGO = ["transferencia", "cortesia"] as const;
+const ESTADOS_PAGO = ["pendiente", "pagado", "cortesia", "fallido"] as const;
+
+type ParticipanteInput = {
+  parent_exam: number;
+  nombre: string;
+  email: string;
+  tipo_estudiante: (typeof TIPOS_ESTUDIANTE)[number];
+  monto: number | null;
+  forma_pago: (typeof FORMAS_PAGO)[number] | null;
+  stat_pag: (typeof ESTADOS_PAGO)[number];
+  fecha_pago: string | null;
+  notas: string | null;
+};
+
+function parseParticipanteInput(
+  formData: FormData
+): ParticipanteInput | { error: string } {
+  const parent_exam = Number(formData.get("parent_exam"));
+  const nombre = String(formData.get("nombre") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const tipo_estudiante = String(formData.get("tipo_estudiante") ?? "S");
+  const montoRaw = String(formData.get("monto") ?? "").trim();
+  const forma_pago = String(formData.get("forma_pago") ?? "");
+  const stat_pag = String(formData.get("stat_pag") ?? "pagado");
+  const fecha_pago = String(formData.get("fecha_pago") ?? "").trim();
+  const notas = String(formData.get("notas") ?? "").trim();
+
+  if (!parent_exam || Number.isNaN(parent_exam)) {
+    return { error: "Selecciona un examen." };
+  }
+  if (!nombre) return { error: "El nombre es obligatorio." };
+  if (!email || !email.includes("@")) {
+    return { error: "Ingresa un correo electrónico válido." };
+  }
+  if (!TIPOS_ESTUDIANTE.includes(tipo_estudiante as (typeof TIPOS_ESTUDIANTE)[number])) {
+    return { error: "Tipo de participante inválido." };
+  }
+  if (!ESTADOS_PAGO.includes(stat_pag as (typeof ESTADOS_PAGO)[number])) {
+    return { error: "Estado de pago inválido." };
+  }
+  if (forma_pago && !FORMAS_PAGO.includes(forma_pago as (typeof FORMAS_PAGO)[number])) {
+    return { error: "Forma de pago inválida." };
+  }
+
+  const monto = montoRaw ? Number(montoRaw) : null;
+  if (monto !== null && (Number.isNaN(monto) || monto < 0)) {
+    return { error: "El monto debe ser un número mayor o igual a 0." };
+  }
+
+  return {
+    parent_exam,
+    nombre,
+    email,
+    tipo_estudiante: tipo_estudiante as (typeof TIPOS_ESTUDIANTE)[number],
+    monto,
+    forma_pago: (forma_pago || null) as ParticipanteInput["forma_pago"],
+    stat_pag: stat_pag as (typeof ESTADOS_PAGO)[number],
+    fecha_pago: fecha_pago || null,
+    notas: notas || null,
+  };
+}
+
+export async function createParticipante(
+  _prevState: ParticipanteFormState,
+  formData: FormData
+): Promise<ParticipanteFormState> {
+  await requireAdmin();
+
+  const parsed = parseParticipanteInput(formData);
+  if ("error" in parsed) return { error: parsed.error };
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("participantes")
+    .insert(parsed)
+    .select("*")
+    .single();
+
+  if (error) {
+    console.error("[createParticipante]", error);
+    return { error: "No se pudo crear el participante." };
+  }
+
+  // Las cortesías generan credenciales automáticamente, igual que en GIAO v8.
+  if (parsed.forma_pago === "cortesia") {
+    try {
+      await crearSesionSiNecesario(supabase, {
+        parent_exam: parsed.parent_exam,
+        parent_part: data.id_participante,
+        email: parsed.email,
+        tipo_estudiante: parsed.tipo_estudiante,
+      });
+    } catch (err) {
+      console.error("[createParticipante] crearSesionSiNecesario", err);
+    }
+  }
+
+  revalidatePath("/admin/participantes");
+  redirect("/admin/participantes");
+}
+
+export async function updateParticipante(
+  _prevState: ParticipanteFormState,
+  formData: FormData
+): Promise<ParticipanteFormState> {
+  await requireAdmin();
+
+  const id_participante = Number(formData.get("id_participante"));
+  if (!id_participante || Number.isNaN(id_participante)) {
+    return { error: "Participante inválido." };
+  }
+
+  const parsed = parseParticipanteInput(formData);
+  if ("error" in parsed) return { error: parsed.error };
+
+  // parent_exam no es editable una vez creado el participante.
+  const { parent_exam: _ignored, ...actualizables } = parsed;
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("participantes")
+    .update(actualizables)
+    .eq("id_participante", id_participante);
+
+  if (error) {
+    console.error("[updateParticipante]", error);
+    return { error: "No se pudo actualizar el participante." };
+  }
+
+  revalidatePath("/admin/participantes");
+  redirect("/admin/participantes");
+}
+
+export async function generarCredenciales(id_participante: number) {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+  const { data: participante } = await supabase
+    .from("participantes")
+    .select("*")
+    .eq("id_participante", id_participante)
+    .single();
+
+  if (!participante) return;
+
+  await crearSesionSiNecesario(supabase, {
+    parent_exam: participante.parent_exam,
+    parent_part: participante.id_participante,
+    email: participante.email,
+    tipo_estudiante: participante.tipo_estudiante,
+  });
+
+  revalidatePath("/admin/participantes");
+}
+
+export async function eliminarParticipante(id_participante: number) {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+
+  // Defensa en profundidad: la UI ya oculta el botón si hay sesiones, pero
+  // no confiamos solo en eso — igual que GIAO v8 (no se puede perder el
+  // historial de alguien que ya presentó).
+  const { count } = await supabase
+    .from("exam_sesiones")
+    .select("id_sesion", { count: "exact", head: true })
+    .eq("parent_part", id_participante);
+
+  if (count && count > 0) {
+    console.error(
+      `[eliminarParticipante] Bloqueado: el participante ${id_participante} ya tiene ${count} sesión(es).`
+    );
+    return;
+  }
+
+  await supabase.from("participantes").delete().eq("id_participante", id_participante);
+
+  revalidatePath("/admin/participantes");
+}

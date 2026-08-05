@@ -1,7 +1,9 @@
 import Image from "next/image";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { logout } from "./actions";
+import { NavLinks } from "./nav-links";
 
 export default async function DashboardLayout({
   children,
@@ -20,20 +22,26 @@ export default async function DashboardLayout({
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
-          <Image src="/logo.png" alt="INACIEP" width={140} height={36} />
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-3">
+          <div className="flex items-center justify-between">
+            <Link href="/admin">
+              <Image src="/logo.png" alt="INACIEP" width={140} height={36} />
+            </Link>
 
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-slate-500">{user.email}</span>
-            <form action={logout}>
-              <button
-                type="submit"
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
-              >
-                Cerrar sesión
-              </button>
-            </form>
+            <div className="flex items-center gap-4">
+              <span className="text-sm text-slate-500">{user.email}</span>
+              <form action={logout}>
+                <button
+                  type="submit"
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+                >
+                  Cerrar sesión
+                </button>
+              </form>
+            </div>
           </div>
+
+          <NavLinks />
         </div>
       </header>
 

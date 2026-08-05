@@ -19,7 +19,7 @@ const secciones = [
   {
     nombre: "Participantes",
     descripcion: "Alta manual, credenciales y resultados.",
-    href: null,
+    href: "/admin/participantes",
   },
 ];
 
