@@ -9,7 +9,7 @@ const secciones = [
   {
     nombre: "Bancos de preguntas",
     descripcion: "Preguntas multiple / verdadero-falso / texto libre.",
-    href: null,
+    href: "/admin/bancos",
   },
   {
     nombre: "Exámenes",
