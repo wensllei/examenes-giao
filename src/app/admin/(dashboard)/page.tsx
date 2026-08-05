@@ -1,0 +1,64 @@
+import Link from "next/link";
+
+const secciones = [
+  {
+    nombre: "Certificaciones",
+    descripcion: "Catálogo de certificaciones y sus bancos de preguntas.",
+    href: "/admin/certificaciones",
+  },
+  {
+    nombre: "Bancos de preguntas",
+    descripcion: "Preguntas multiple / verdadero-falso / texto libre.",
+    href: null,
+  },
+  {
+    nombre: "Exámenes",
+    descripcion: "Configuración, ventana de disponibilidad y pool de preguntas.",
+    href: null,
+  },
+  {
+    nombre: "Participantes",
+    descripcion: "Alta manual, credenciales y resultados.",
+    href: null,
+  },
+];
+
+export default function AdminHomePage() {
+  return (
+    <div>
+      <h1 className="mb-1 text-xl font-semibold text-slate-900">
+        Panel de administración
+      </h1>
+      <p className="mb-8 text-sm text-slate-500">
+        Próximamente: gestión completa de bancos de preguntas, exámenes y
+        participantes.
+      </p>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {secciones.map((s) => {
+          const card = (
+            <div className="rounded-xl border border-slate-200 bg-white p-5 transition hover:border-slate-300">
+              <h2 className="mb-1 text-sm font-semibold text-slate-900">
+                {s.nombre}
+              </h2>
+              <p className="text-sm text-slate-500">{s.descripcion}</p>
+              {!s.href && (
+                <p className="mt-2 text-xs font-medium text-slate-400">
+                  Próximamente
+                </p>
+              )}
+            </div>
+          );
+
+          return s.href ? (
+            <Link key={s.nombre} href={s.href}>
+              {card}
+            </Link>
+          ) : (
+            <div key={s.nombre}>{card}</div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

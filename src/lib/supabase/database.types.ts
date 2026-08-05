@@ -1,0 +1,589 @@
+// Generado automáticamente desde el esquema real de Supabase
+// (mcp__supabase__generate_typescript_types). No editar a mano — si cambia
+// el esquema (nueva migración), regenerar este archivo completo.
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.15"
+  }
+  public: {
+    Tables: {
+      banco_items: {
+        Row: {
+          activo: boolean
+          created_at: string
+          id_item: number
+          opcion_a: string | null
+          opcion_b: string | null
+          opcion_c: string | null
+          opcion_d: string | null
+          parent_banco: number
+          pregunta: string
+          respuesta_correcta: string | null
+          tipo: string
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          id_item?: never
+          opcion_a?: string | null
+          opcion_b?: string | null
+          opcion_c?: string | null
+          opcion_d?: string | null
+          parent_banco: number
+          pregunta: string
+          respuesta_correcta?: string | null
+          tipo: string
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          id_item?: never
+          opcion_a?: string | null
+          opcion_b?: string | null
+          opcion_c?: string | null
+          opcion_d?: string | null
+          parent_banco?: number
+          pregunta?: string
+          respuesta_correcta?: string | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "banco_items_parent_banco_fkey"
+            columns: ["parent_banco"]
+            isOneToOne: false
+            referencedRelation: "bancos_preguntas"
+            referencedColumns: ["id_banco"]
+          },
+        ]
+      }
+      bancos_preguntas: {
+        Row: {
+          activo: boolean
+          created_at: string
+          descripcion: string | null
+          id_banco: number
+          nombre: string
+          parent_cert: number
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          descripcion?: string | null
+          id_banco?: never
+          nombre: string
+          parent_cert: number
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          descripcion?: string | null
+          id_banco?: never
+          nombre?: string
+          parent_cert?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bancos_preguntas_parent_cert_fkey"
+            columns: ["parent_cert"]
+            isOneToOne: false
+            referencedRelation: "certificaciones"
+            referencedColumns: ["id_cert"]
+          },
+        ]
+      }
+      certificaciones: {
+        Row: {
+          activo: boolean
+          created_at: string
+          descripcion: string | null
+          id_cert: number
+          nombre: string
+          prefijo: string
+          sede: string
+          serie_inicial: number
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          descripcion?: string | null
+          id_cert?: never
+          nombre: string
+          prefijo: string
+          sede?: string
+          serie_inicial?: number
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          descripcion?: string | null
+          id_cert?: never
+          nombre?: string
+          prefijo?: string
+          sede?: string
+          serie_inicial?: number
+        }
+        Relationships: []
+      }
+      certificados: {
+        Row: {
+          created_at: string
+          fecha_emision: string
+          fecha_vigencia: string
+          id_certificado: number
+          numero_serie: number
+          parent_cert: number
+          parent_sesion: number
+          prefijo: string
+        }
+        Insert: {
+          created_at?: string
+          fecha_emision?: string
+          fecha_vigencia: string
+          id_certificado?: never
+          numero_serie: number
+          parent_cert: number
+          parent_sesion: number
+          prefijo: string
+        }
+        Update: {
+          created_at?: string
+          fecha_emision?: string
+          fecha_vigencia?: string
+          id_certificado?: never
+          numero_serie?: number
+          parent_cert?: number
+          parent_sesion?: number
+          prefijo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificados_parent_cert_fkey"
+            columns: ["parent_cert"]
+            isOneToOne: false
+            referencedRelation: "certificaciones"
+            referencedColumns: ["id_cert"]
+          },
+          {
+            foreignKeyName: "certificados_parent_sesion_fkey"
+            columns: ["parent_sesion"]
+            isOneToOne: false
+            referencedRelation: "exam_sesiones"
+            referencedColumns: ["id_sesion"]
+          },
+        ]
+      }
+      exam_items: {
+        Row: {
+          created_at: string
+          id_exam_item: number
+          parent_exam: number
+          parent_item: number
+        }
+        Insert: {
+          created_at?: string
+          id_exam_item?: never
+          parent_exam: number
+          parent_item: number
+        }
+        Update: {
+          created_at?: string
+          id_exam_item?: never
+          parent_exam?: number
+          parent_item?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_items_parent_exam_fkey"
+            columns: ["parent_exam"]
+            isOneToOne: false
+            referencedRelation: "examenes"
+            referencedColumns: ["id_exam"]
+          },
+          {
+            foreignKeyName: "exam_items_parent_item_fkey"
+            columns: ["parent_item"]
+            isOneToOne: false
+            referencedRelation: "banco_items"
+            referencedColumns: ["id_item"]
+          },
+        ]
+      }
+      exam_respuestas: {
+        Row: {
+          created_at: string
+          es_correcta: boolean | null
+          id_respuesta: number
+          parent_pregunta: number
+          parent_sesion: number
+          respuesta: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          es_correcta?: boolean | null
+          id_respuesta?: never
+          parent_pregunta: number
+          parent_sesion: number
+          respuesta?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          es_correcta?: boolean | null
+          id_respuesta?: never
+          parent_pregunta?: number
+          parent_sesion?: number
+          respuesta?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_respuestas_parent_pregunta_fkey"
+            columns: ["parent_pregunta"]
+            isOneToOne: false
+            referencedRelation: "banco_items"
+            referencedColumns: ["id_item"]
+          },
+          {
+            foreignKeyName: "exam_respuestas_parent_sesion_fkey"
+            columns: ["parent_sesion"]
+            isOneToOne: false
+            referencedRelation: "exam_sesiones"
+            referencedColumns: ["id_sesion"]
+          },
+        ]
+      }
+      exam_sesiones: {
+        Row: {
+          aprobado: boolean | null
+          completado: boolean
+          created_at: string
+          email_cli: string
+          email_enviado: boolean
+          id_sesion: number
+          iniciado_en: string | null
+          parent_exam: number
+          parent_part: number | null
+          password_exam: string
+          pregunta_actual: number
+          preguntas_json: Json | null
+          puntaje: number | null
+          terminado_en: string | null
+          tipo_estudiante: string
+        }
+        Insert: {
+          aprobado?: boolean | null
+          completado?: boolean
+          created_at?: string
+          email_cli: string
+          email_enviado?: boolean
+          id_sesion?: never
+          iniciado_en?: string | null
+          parent_exam: number
+          parent_part?: number | null
+          password_exam: string
+          pregunta_actual?: number
+          preguntas_json?: Json | null
+          puntaje?: number | null
+          terminado_en?: string | null
+          tipo_estudiante?: string
+        }
+        Update: {
+          aprobado?: boolean | null
+          completado?: boolean
+          created_at?: string
+          email_cli?: string
+          email_enviado?: boolean
+          id_sesion?: never
+          iniciado_en?: string | null
+          parent_exam?: number
+          parent_part?: number | null
+          password_exam?: string
+          pregunta_actual?: number
+          preguntas_json?: Json | null
+          puntaje?: number | null
+          terminado_en?: string | null
+          tipo_estudiante?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_sesiones_parent_exam_fkey"
+            columns: ["parent_exam"]
+            isOneToOne: false
+            referencedRelation: "examenes"
+            referencedColumns: ["id_exam"]
+          },
+          {
+            foreignKeyName: "exam_sesiones_parent_part_fkey"
+            columns: ["parent_part"]
+            isOneToOne: false
+            referencedRelation: "participantes"
+            referencedColumns: ["id_participante"]
+          },
+        ]
+      }
+      examenes: {
+        Row: {
+          activo: boolean
+          cert_descripcion: string | null
+          created_at: string
+          fecha_fin: string
+          fecha_inicio: string
+          id_exam: number
+          intentos_max: number
+          modo_prueba: boolean
+          msg_fin: string | null
+          msg_inicio: string | null
+          num_preguntas: number
+          parent_cert: number
+          puntaje_min: number
+          tiempo_total_min: number
+          titulo: string
+          token_prueba: string | null
+        }
+        Insert: {
+          activo?: boolean
+          cert_descripcion?: string | null
+          created_at?: string
+          fecha_fin: string
+          fecha_inicio: string
+          id_exam?: never
+          intentos_max?: number
+          modo_prueba?: boolean
+          msg_fin?: string | null
+          msg_inicio?: string | null
+          num_preguntas?: number
+          parent_cert: number
+          puntaje_min?: number
+          tiempo_total_min?: number
+          titulo: string
+          token_prueba?: string | null
+        }
+        Update: {
+          activo?: boolean
+          cert_descripcion?: string | null
+          created_at?: string
+          fecha_fin?: string
+          fecha_inicio?: string
+          id_exam?: never
+          intentos_max?: number
+          modo_prueba?: boolean
+          msg_fin?: string | null
+          msg_inicio?: string | null
+          num_preguntas?: number
+          parent_cert?: number
+          puntaje_min?: number
+          tiempo_total_min?: number
+          titulo?: string
+          token_prueba?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "examenes_parent_cert_fkey"
+            columns: ["parent_cert"]
+            isOneToOne: false
+            referencedRelation: "certificaciones"
+            referencedColumns: ["id_cert"]
+          },
+        ]
+      }
+      participantes: {
+        Row: {
+          created_at: string
+          email: string
+          fecha_pago: string | null
+          forma_pago: string | null
+          id_participante: number
+          monto: number | null
+          nombre: string
+          notas: string | null
+          parent_exam: number
+          stat_pag: string
+          tipo_estudiante: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          fecha_pago?: string | null
+          forma_pago?: string | null
+          id_participante?: never
+          monto?: number | null
+          nombre: string
+          notas?: string | null
+          parent_exam: number
+          stat_pag?: string
+          tipo_estudiante?: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          fecha_pago?: string | null
+          forma_pago?: string | null
+          id_participante?: never
+          monto?: number | null
+          nombre?: string
+          notas?: string | null
+          parent_exam?: number
+          stat_pag?: string
+          tipo_estudiante?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "participantes_parent_exam_fkey"
+            columns: ["parent_exam"]
+            isOneToOne: false
+            referencedRelation: "examenes"
+            referencedColumns: ["id_exam"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

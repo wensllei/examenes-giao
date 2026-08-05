@@ -100,6 +100,94 @@
 - Modelo de datos: banco de preguntas completo, certificación con folio propio,
   participantes separados de sesiones de examen.
 
+## 5. Proyecto Next.js y repo GitHub (2026-08-04)
+
+- Se generó el proyecto con `create-next-app` (Next.js 16, TypeScript, Tailwind, App
+  Router, ESLint, `src/` dir) directo en la raíz de `examenes-giao/`, sin tocar
+  `CONTEXT.md`/`HANDOFF.md`/`supabase/` (create-next-app no permite escribir en carpeta
+  no vacía, así que se generó en un temporal y se movió el contenido a mano, incluyendo
+  los dotfiles que el `mv` con glob se saltó la primera vez — `.next` del scaffold
+  temporal se descartó, no se movió, se regenera con el build normal).
+- `npm run build` corrió sin errores antes del primer commit (verificación de que el
+  scaffold es funcional).
+- Se inicializó git local (`git init`), commit inicial con todo el código + docs +
+  migración.
+- **Instalación de Homebrew + `gh` CLI** (la Mac no tenía ninguno de los dos):
+  - Homebrew requirió sudo interactivo — no se pudo automatizar desde el entorno de
+    Claude Code (sin terminal interactiva para contraseña); el usuario lo corrió en su
+    propia Terminal.
+  - **Gotcha encontrado:** el instalador de Homebrew falló la primera vez
+    (`Failed to query latest Homebrew/brew Git tag`) porque `/Applications/XAMPP/xamppfiles/bin/head`
+    aparece **antes** que `/usr/bin/head` en el `PATH` del usuario, y no es el `head` de
+    Unix (parece un cliente HTTP bundleado con XAMPP) — rompe cualquier script que use
+    `head` normal. Se resolvió anteponiendo `PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"`
+    solo para el comando de instalación. **Este problema de PATH puede afectar otros
+    comandos/scripts en esta Mac** — no se arregló de forma permanente (el usuario no lo
+    pidió), solo se evadió puntualmente. Si algo más falla raro con `head` en esta
+    máquina, este es la causa más probable.
+  - Homebrew se instaló en `/usr/local` (Mac Intel, no Apple Silicon — coherente con
+    macOS 12.7).
+  - `gh auth login` con "Paste an authentication token" falló (`Bad credentials`) — se
+    resolvió reintentando con **"Login with a web browser"**, que sí funcionó.
+    Autenticado como usuario GitHub `wensllei`, scopes `gist, read:org, repo, workflow`.
+- **Repo creado:** `https://github.com/wensllei/examenes-giao` (privado), vía
+  `gh repo create examenes-giao --private --source=. --remote=origin --push`. Commit
+  inicial ya está en `main`.
+- **Vercel: pospuesto a petición explícita del usuario** (2026-08-04) — el repo ya está
+  listo para importarse en Vercel cuando el usuario lo pida; no conectar por iniciativa
+  propia.
+
+## 6. Admin: login + CRUD de certificaciones (2026-08-05)
+
+- **Auth del admin:** Supabase Auth (email + password), decidido con el usuario para
+  soportar 2-5 administradores. `src/lib/supabase/{client,server,admin,middleware}.ts`
+  siguiendo el patrón oficial de `@supabase/ssr` para App Router. `src/proxy.ts` (Next 16
+  renombró `middleware.ts` → `proxy.ts`, ya migrado con el codemod oficial) protege todo
+  `/admin/*` excepto `/admin/login`.
+- **Alta de admins:** no hay UI de invitación todavía — se usa
+  `scripts/create-admin.mjs` (`node --env-file=.env.local scripts/create-admin.mjs email
+  password`) que llama a `supabase.auth.admin.createUser()` con la service_role key.
+  Primer admin creado: `wensllei@gmail.com`.
+- **Tipos de Supabase:** `src/lib/supabase/database.types.ts` generado con
+  `mcp__supabase__generate_typescript_types` y conectado a los 3 clientes
+  (`createClient<Database>`). **Regenerar este archivo completo cada vez que cambie el
+  esquema** (nueva migración) — no se actualiza solo.
+- **Logo:** descargado de `https://inaciep.mx/n_images/LOGO.png` a `public/logo.png`,
+  usado en login y en el header del dashboard. Colores de marca usados en la UI: navy
+  `#0d1b42` (botones/acentos), gris slate de Tailwind para el resto.
+- **CRUD de certificaciones construido** (primera entidad, porque bancos de preguntas y
+  exámenes cuelgan de ella): listado (`/admin/certificaciones`), alta
+  (`/admin/certificaciones/nueva`), edición (`/admin/certificaciones/[id]/editar`),
+  activar/desactivar inline. Server Actions en
+  `src/app/admin/(dashboard)/certificaciones/actions.ts`.
+- **🔴 Gotcha importante, afecta CUALQUIER tabla nueva:** las tablas creadas por
+  `apply_migration` en `0001_init.sql` no tenían GRANT de privilegios a nivel tabla para
+  el rol `service_role`. RLS + `BYPASSRLS` (que sí tiene `service_role`) no sustituye el
+  GRANT de Postgres — sin el GRANT, cualquier insert/select/update/delete desde el
+  backend (que siempre usa `service_role`) falla con `permission denied for table X`
+  (código Postgres `42501`), sin importar que la key sea válida. Se manifestó como un
+  error genérico "No se pudo crear la certificación" en el form — la causa real solo se
+  vio probando el insert directo por PostgREST con curl (`error 42501`, hint: "Grant the
+  required privileges..."). **Solucionado de raíz** con
+  `supabase/migrations/0002_grants_service_role.sql` (aplicada vía `apply_migration`):
+  ```sql
+  grant usage on schema public to service_role;
+  grant select, insert, update, delete on all tables in schema public to service_role;
+  grant usage, select on all sequences in schema public to service_role;
+  alter default privileges in schema public
+    grant select, insert, update, delete on tables to service_role;
+  alter default privileges in schema public
+    grant usage, select on sequences to service_role;
+  ```
+  El `alter default privileges` hace que **tablas futuras ya no necesiten este fix** —
+  se aplican solas. Si en el futuro se ve otro "permission denied for table X" (42501)
+  en una tabla nueva creada por una vía distinta a las migraciones normales, revisar
+  esto primero.
+- Falta descargar y guardar localmente el archivo `0002_grants_service_role.sql` en
+  `supabase/migrations/` del repo (se aplicó directo vía MCP pero **aún no se ha
+  escrito el archivo ni comiteado** — pendiente para la próxima sesión si no se hizo en
+  esta).
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
@@ -111,4 +199,7 @@
    días de inactividad.
 4. Elegir proveedor de email transaccional (Resend vs Postmark) e implementar el envío
    de credenciales.
-5. Arrancar el proyecto Next.js (aún no creado).
+5. ~~Arrancar el proyecto Next.js~~ **Hecho (2026-08-04)** — ver sección 5 de este
+   archivo.
+6. Conectar el repo a Vercel (repo ya existe y tiene código; deploy pospuesto a
+   petición del usuario — ver sección 5).
