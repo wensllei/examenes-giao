@@ -400,6 +400,27 @@ texto_libre sin calificar), `completado=true`, `puntaje=100`, `aprobado=true`. H
 también una `id_sesion=2` vacía (sin iniciar) del mismo participante. Limpiar todo esto
 antes de producción real.
 
+## 12. Bloqueo de Aprobar/Desaprobar para sesiones sin iniciar (2026-08-05, noche)
+
+El usuario vio en Resultados que se podía aprobar/desaprobar sesiones en estado "Sin
+iniciar" (`iniciado_en IS NULL`, columna Resultado = "Pendiente") — no tiene sentido
+calificar a alguien que nunca presentó. Corregido:
+
+- `resultados/actions.ts` → `marcarAprobado()`: ahora rechaza (no-op + `console.error`)
+  si `sesion.iniciado_en` es `null`. `marcarAprobadoMasivo()` hereda la protección
+  automáticamente (llama a `marcarAprobado()` por cada id).
+- `resultados-table.tsx`: checkbox deshabilitado y botones "Aprobar"/"Desaprobar"
+  reemplazados por texto gris no-clicable cuando `!iniciado_en`, con `title` explicando
+  por qué.
+- `resultados/[sesionId]/page.tsx`: mismo criterio en la vista de detalle.
+- **Importante:** el criterio es `iniciado_en IS NOT NULL`, **no** `completado`. Una
+  sesión "En progreso" (empezó pero no terminó) SÍ se puede aprobar/desaprobar — el
+  usuario fue explícito: "independientemente si lo terminó".
+- Confirmado con el usuario que el punto de "no perder el avance si no termina" ya
+  estaba resuelto por diseño desde la sección 9: cada respuesta se guarda con su propio
+  upsert al momento de "Guardar y continuar", no hay guardado por lotes al final — no
+  se tocó código para esto, solo se verificó que ya era así.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver

@@ -100,24 +100,30 @@ export default async function DetalleResultadoPage({
                 ? "No aprobado"
                 : "Pendiente"}
           </span>
-          <div className="flex gap-2 text-xs">
-            <form action={marcarAprobado.bind(null, idSesion, examId, true)}>
-              <button
-                type="submit"
-                className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 font-medium text-emerald-700 hover:bg-emerald-100"
-              >
-                Aprobar
-              </button>
-            </form>
-            <form action={marcarAprobado.bind(null, idSesion, examId, false)}>
-              <button
-                type="submit"
-                className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 font-medium text-red-700 hover:bg-red-100"
-              >
-                Desaprobar
-              </button>
-            </form>
-          </div>
+          {sesion.iniciado_en ? (
+            <div className="flex gap-2 text-xs">
+              <form action={marcarAprobado.bind(null, idSesion, examId, true)}>
+                <button
+                  type="submit"
+                  className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 font-medium text-emerald-700 hover:bg-emerald-100"
+                >
+                  Aprobar
+                </button>
+              </form>
+              <form action={marcarAprobado.bind(null, idSesion, examId, false)}>
+                <button
+                  type="submit"
+                  className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 font-medium text-red-700 hover:bg-red-100"
+                >
+                  Desaprobar
+                </button>
+              </form>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">
+              No presentó el examen todavía.
+            </p>
+          )}
         </div>
       </div>
 

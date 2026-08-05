@@ -48,14 +48,17 @@ export function ResultadosTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filas.map((f) => (
+            {filas.map((f) => {
+              const puedeCalificar = Boolean(f.iniciado_en);
+              return (
               <tr key={f.id_sesion}>
                 <td className="px-4 py-3">
                   <input
                     type="checkbox"
                     name="sesion_ids"
                     value={f.id_sesion}
-                    className="h-4 w-4 rounded border-slate-300"
+                    disabled={!puedeCalificar}
+                    className="h-4 w-4 rounded border-slate-300 disabled:cursor-not-allowed disabled:opacity-40"
                   />
                 </td>
                 <td className="px-4 py-3">
@@ -118,24 +121,36 @@ export function ResultadosTable({
                     >
                       Ver respuestas
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => marcarAprobado(f.id_sesion, examId, true)}
-                      className="font-medium text-emerald-600 hover:underline"
-                    >
-                      Aprobar
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => marcarAprobado(f.id_sesion, examId, false)}
-                      className="font-medium text-red-600 hover:underline"
-                    >
-                      Desaprobar
-                    </button>
+                    {puedeCalificar ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => marcarAprobado(f.id_sesion, examId, true)}
+                          className="font-medium text-emerald-600 hover:underline"
+                        >
+                          Aprobar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => marcarAprobado(f.id_sesion, examId, false)}
+                          className="font-medium text-red-600 hover:underline"
+                        >
+                          Desaprobar
+                        </button>
+                      </>
+                    ) : (
+                      <span
+                        className="text-slate-300"
+                        title="No presentó el examen todavía"
+                      >
+                        Aprobar · Desaprobar
+                      </span>
+                    )}
                   </div>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

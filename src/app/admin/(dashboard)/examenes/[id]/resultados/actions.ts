@@ -12,6 +12,10 @@ import { emitirCertificado } from "@/lib/exam/certificados";
  * silencioso, notificar es un paso aparte y deliberado). Sí asigna el folio
  * de certificado de inmediato al aprobar, para que quede listo cuando se
  * decida notificar.
+ *
+ * Solo se puede aprobar/desaprobar una sesión que el participante YA
+ * INICIÓ (iniciado_en no nulo) — sin importar si la terminó o no. Una
+ * sesión "sin iniciar" (nunca presentó) no tiene nada que calificar.
  */
 export async function marcarAprobado(
   idSesion: number,
@@ -23,11 +27,18 @@ export async function marcarAprobado(
   const supabase = createAdminClient();
   const { data: sesion } = await supabase
     .from("exam_sesiones")
-    .select("parent_exam")
+    .select("parent_exam, iniciado_en")
     .eq("id_sesion", idSesion)
     .single();
 
   if (!sesion) return;
+
+  if (!sesion.iniciado_en) {
+    console.error(
+      `[marcarAprobado] Bloqueado: la sesión ${idSesion} nunca se inició.`
+    );
+    return;
+  }
 
   await supabase.from("exam_sesiones").update({ aprobado }).eq("id_sesion", idSesion);
 
