@@ -55,6 +55,12 @@ export default async function BancoDetallePage({
             Editar banco
           </Link>
           <Link
+            href={`/admin/bancos/${bancoId}/preguntas/importar`}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+          >
+            Importar desde Excel
+          </Link>
+          <Link
             href={`/admin/bancos/${bancoId}/preguntas/nueva`}
             className="rounded-lg bg-[#0d1b42] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#16295e]"
           >
