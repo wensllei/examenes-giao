@@ -6,30 +6,20 @@ import { updateParticipante } from "../../actions";
 
 export default async function EditarParticipantePage({
   params,
-}: PageProps<"/admin/participantes/[id]/editar">) {
+}: PageProps<"/admin/examenes/[id]/participantes/[participanteId]/editar">) {
   await requireAdmin();
-  const { id } = await params;
+  const { id, participanteId } = await params;
+  const examId = Number(id);
 
   const supabase = createAdminClient();
-  const [{ data: participante }, { data: examenes }] = await Promise.all([
-    supabase
-      .from("participantes")
-      .select("*")
-      .eq("id_participante", Number(id))
-      .single(),
-    supabase
-      .from("examenes")
-      .select("id_exam, titulo, certificaciones(nombre)")
-      .order("titulo", { ascending: true }),
-  ]);
+  const { data: participante } = await supabase
+    .from("participantes")
+    .select("*")
+    .eq("id_participante", Number(participanteId))
+    .eq("parent_exam", examId)
+    .single();
 
   if (!participante) notFound();
-
-  const opciones = (examenes ?? []).map((e) => ({
-    id_exam: e.id_exam,
-    titulo: e.titulo,
-    certNombre: e.certificaciones?.nombre ?? null,
-  }));
 
   return (
     <div>
@@ -37,8 +27,8 @@ export default async function EditarParticipantePage({
         Editar participante
       </h1>
       <ParticipanteForm
+        examId={examId}
         participante={participante}
-        examenes={opciones}
         action={updateParticipante}
       />
     </div>

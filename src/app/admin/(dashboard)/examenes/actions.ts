@@ -20,6 +20,8 @@ type ExamenInput = {
   msg_inicio: string | null;
   msg_fin: string | null;
   cert_descripcion: string | null;
+  auto_calificacion: boolean;
+  orden_preguntas: "aleatorio" | "secuencial";
 };
 
 function toIso(datetimeLocal: string): string | null {
@@ -40,6 +42,11 @@ function parseExamenInput(formData: FormData): ExamenInput | { error: string } {
   const msg_inicio = String(formData.get("msg_inicio") ?? "").trim();
   const msg_fin = String(formData.get("msg_fin") ?? "").trim();
   const cert_descripcion = String(formData.get("cert_descripcion") ?? "").trim();
+  const auto_calificacion = formData.get("auto_calificacion") === "on";
+  const orden_preguntas =
+    String(formData.get("orden_preguntas") ?? "aleatorio") === "secuencial"
+      ? "secuencial"
+      : "aleatorio";
 
   if (!parent_cert || Number.isNaN(parent_cert)) {
     return { error: "Selecciona una certificación." };
@@ -76,7 +83,27 @@ function parseExamenInput(formData: FormData): ExamenInput | { error: string } {
     msg_inicio: msg_inicio || null,
     msg_fin: msg_fin || null,
     cert_descripcion: cert_descripcion || null,
+    auto_calificacion,
+    orden_preguntas,
   };
+}
+
+/**
+ * La calificación automática solo tiene sentido si TODO el pool es
+ * autocalificable (multiple/verdadero_falso) — con texto_libre de por medio
+ * siempre hace falta que un catedrático califique antes de poder aprobar.
+ */
+async function poolTieneTextoLibre(
+  supabase: ReturnType<typeof createAdminClient>,
+  idExam: number
+): Promise<boolean> {
+  const { count } = await supabase
+    .from("exam_items")
+    .select("banco_items!inner(tipo)", { count: "exact", head: true })
+    .eq("parent_exam", idExam)
+    .eq("banco_items.tipo", "texto_libre");
+
+  return (count ?? 0) > 0;
 }
 
 export async function createExamen(
@@ -117,6 +144,14 @@ export async function updateExamen(
   if ("error" in parsed) return { error: parsed.error };
 
   const supabase = createAdminClient();
+
+  if (parsed.auto_calificacion && (await poolTieneTextoLibre(supabase, id_exam))) {
+    return {
+      error:
+        "No puedes activar calificación automática: el pool de este examen tiene preguntas de texto libre, que requieren revisión manual.",
+    };
+  }
+
   const { error } = await supabase
     .from("examenes")
     .update(parsed)

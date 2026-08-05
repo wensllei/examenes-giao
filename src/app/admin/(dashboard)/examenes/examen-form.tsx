@@ -20,10 +20,12 @@ function isoToDatetimeLocal(iso: string | null | undefined): string {
 export function ExamenForm({
   examen,
   certificaciones,
+  poolTieneTextoLibre = false,
   action,
 }: {
   examen?: Tables<"examenes">;
   certificaciones: Pick<Tables<"certificaciones">, "id_cert" | "nombre">[];
+  poolTieneTextoLibre?: boolean;
   action: (prevState: ExamenFormState, formData: FormData) => Promise<ExamenFormState>;
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
@@ -172,6 +174,53 @@ export function ExamenForm({
             defaultValue={examen?.intentos_max ?? 1}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="orden_preguntas"
+            className="text-sm font-medium text-slate-700"
+          >
+            Orden de las preguntas
+          </label>
+          <select
+            id="orden_preguntas"
+            name="orden_preguntas"
+            defaultValue={examen?.orden_preguntas ?? "aleatorio"}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          >
+            <option value="aleatorio">Aleatorio (sorteadas al azar)</option>
+            <option value="secuencial">Secuencial (mismo orden para todos)</option>
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-slate-700">
+            Calificación automática
+          </span>
+          <label
+            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
+              poolTieneTextoLibre
+                ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
+                : "cursor-pointer border-slate-300 text-slate-700"
+            }`}
+          >
+            <input
+              type="checkbox"
+              name="auto_calificacion"
+              disabled={poolTieneTextoLibre}
+              defaultChecked={examen?.auto_calificacion ?? false}
+              className="h-4 w-4 rounded border-slate-300"
+            />
+            Aprobar y certificar automático al terminar
+          </label>
+          <p className="text-xs text-slate-400">
+            {poolTieneTextoLibre
+              ? "Bloqueado: este examen tiene preguntas de texto libre, que requieren revisión manual en Resultados."
+              : "Solo disponible si el pool no tiene preguntas de texto libre."}
+          </p>
         </div>
       </div>
 

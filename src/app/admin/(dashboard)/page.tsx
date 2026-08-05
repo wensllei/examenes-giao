@@ -17,9 +17,9 @@ const secciones = [
     href: "/admin/examenes",
   },
   {
-    nombre: "Participantes",
-    descripcion: "Alta manual, credenciales y resultados.",
-    href: "/admin/participantes",
+    nombre: "Participantes y resultados",
+    descripcion: "Entra a un examen para ver sus participantes, credenciales y resultados.",
+    href: "/admin/examenes",
   },
 ];
 

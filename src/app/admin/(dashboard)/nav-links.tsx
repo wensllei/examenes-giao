@@ -8,7 +8,6 @@ const LINKS = [
   { href: "/admin/certificaciones", label: "Certificaciones" },
   { href: "/admin/bancos", label: "Bancos de preguntas" },
   { href: "/admin/examenes", label: "Exámenes" },
-  { href: "/admin/participantes", label: "Participantes" },
 ];
 
 export function NavLinks() {

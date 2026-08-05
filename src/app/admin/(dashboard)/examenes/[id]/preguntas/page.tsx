@@ -75,6 +75,7 @@ export default async function AsignarPreguntasPage({
         <PreguntasChecklist
           grupos={grupos}
           seleccionadas={seleccionadas}
+          autoCalificacion={examen.auto_calificacion}
           action={setPoolPreguntas.bind(null, examId)}
         />
       )}

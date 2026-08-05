@@ -280,6 +280,7 @@ export type Database = {
           pregunta_actual: number
           preguntas_json: Json | null
           puntaje: number | null
+          resultado_notificado: boolean
           terminado_en: string | null
           tipo_estudiante: string
         }
@@ -297,6 +298,7 @@ export type Database = {
           pregunta_actual?: number
           preguntas_json?: Json | null
           puntaje?: number | null
+          resultado_notificado?: boolean
           terminado_en?: string | null
           tipo_estudiante?: string
         }
@@ -314,6 +316,7 @@ export type Database = {
           pregunta_actual?: number
           preguntas_json?: Json | null
           puntaje?: number | null
+          resultado_notificado?: boolean
           terminado_en?: string | null
           tipo_estudiante?: string
         }
@@ -337,6 +340,7 @@ export type Database = {
       examenes: {
         Row: {
           activo: boolean
+          auto_calificacion: boolean
           cert_descripcion: string | null
           created_at: string
           fecha_fin: string
@@ -347,6 +351,7 @@ export type Database = {
           msg_fin: string | null
           msg_inicio: string | null
           num_preguntas: number
+          orden_preguntas: string
           parent_cert: number
           puntaje_min: number
           tiempo_total_min: number
@@ -355,6 +360,7 @@ export type Database = {
         }
         Insert: {
           activo?: boolean
+          auto_calificacion?: boolean
           cert_descripcion?: string | null
           created_at?: string
           fecha_fin: string
@@ -365,6 +371,7 @@ export type Database = {
           msg_fin?: string | null
           msg_inicio?: string | null
           num_preguntas?: number
+          orden_preguntas?: string
           parent_cert: number
           puntaje_min?: number
           tiempo_total_min?: number
@@ -373,6 +380,7 @@ export type Database = {
         }
         Update: {
           activo?: boolean
+          auto_calificacion?: boolean
           cert_descripcion?: string | null
           created_at?: string
           fecha_fin?: string
@@ -383,6 +391,7 @@ export type Database = {
           msg_fin?: string | null
           msg_inicio?: string | null
           num_preguntas?: number
+          orden_preguntas?: string
           parent_cert?: number
           puntaje_min?: number
           tiempo_total_min?: number

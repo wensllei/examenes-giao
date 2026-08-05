@@ -268,6 +268,101 @@
     wensllei@gmail.com` para confirmar antes de dar por bueno el envío real de
     credenciales a participantes.
 
+## 9. Flujo público del examen (2026-08-05)
+
+- Los participantes NO usan Supabase Auth. Identidad vía cookie httpOnly firmada con
+  HMAC (`src/lib/exam/session-cookie.ts`, secreto en `EXAM_SESSION_SECRET`).
+- `src/lib/exam/cargar-sesion-activa.ts`: helper compartido que aplica las reglas de
+  redirección (sin cookie→login, sin iniciar→instrucciones, completada→fin, tiempo
+  agotado→finaliza y manda a fin) — usado tanto por `/examen/pregunta` (page) como por
+  sus Server Actions.
+- `/examen/login` (lista de exámenes activos o login directo con `?exam=<id>`, soporta
+  `modo_prueba` con `?token_prueba=`) → `/examen/instrucciones` (valida ventana, sortea
+  el pool al comenzar) → `/examen/pregunta` (navegación libre, guardado individual,
+  corrección automática multiple/verdadero_falso, cronómetro con el servidor como
+  autoridad) → `/examen/fin` (mensaje genérico, nunca revela puntaje/aprobado).
+- **Fix post-prueba manual real:** dejar en blanco la última pregunta de texto_libre y
+  dar "Guardar y continuar" no hacía nada visible (sin otra pregunta sin responder a la
+  cual saltar, se quedaba en el mismo lugar). Se agregó botón **"Responder más tarde"**
+  (`formNoValidate` + Server Action `saltarPregunta` que no exige respuesta ni guarda
+  nada) y un aviso verde cuando ya se respondió todo.
+- Datos de prueba creados directo en la DB para validar el flujo (examen `id_exam=1`,
+  sesión `id_sesion=1`, `prueba.flujo@example.com` / `Test1234x`) — reutilizados y
+  reseteados varias veces durante la sesión; probablemente siguen ahí, limpiar antes de
+  producción real.
+
+## 10. Config avanzada de examen + reorganización de Participantes + módulo de
+Resultados con certificación (2026-08-05)
+
+Todo esto se hizo junto, a partir de 6 pedidos concretos del usuario tras probar el
+flujo público. **Migración `0003_examen_config_y_resultados.sql`** (aplicada vía MCP y
+guardada en el repo): agrega `examenes.auto_calificacion`, `examenes.orden_preguntas`
+(`aleatorio`|`secuencial`), `exam_sesiones.resultado_notificado`.
+
+1. **Participantes reorganizado bajo cada examen** (antes era `/admin/participantes`
+   con un `<select>` de examen en el form — funcionaba, pero el usuario pidió que el
+   examen se "filtre/seleccione" primero). Ahora vive en
+   `/admin/examenes/[id]/participantes/*` (list/nuevo/editar/importar/plantilla), sin
+   dropdown de examen en el formulario (viene implícito en la URL). El módulo viejo
+   (`src/app/admin/(dashboard)/participantes/`) se borró por completo. El nav superior
+   ya no tiene un ítem "Participantes" suelto — se entra desde cada fila de
+   `/admin/examenes` (links "Participantes" y "Resultados" nuevos ahí).
+   - **Importación de participantes desde Excel** (nombre + email únicamente), mismo
+     patrón que la importación de preguntas: plantilla descargable, validación fila por
+     fila, sin detección de duplicados.
+   - **"Nuevo intento"**: a diferencia de "Generar credenciales"/"Reenviar" (que
+     reutilizan la sesión sin iniciar existente vía `crearSesionSiNecesario`), este
+     SIEMPRE crea una sesión nueva — para cuando el participante reporta un error y
+     necesita repetir. No respeta `intentos_max` (override manual explícito del admin).
+2. **Config de examen ampliada** (`examen-form.tsx` + `actions.ts`):
+   - `orden_preguntas`: aleatorio (sorteo, default) o secuencial (mismo orden para
+     todos, por `id_item` ascendente) — aplicado en `comenzarExamen`.
+   - `auto_calificacion`: si está activa, al terminar el participante se
+     aprueba/certifica/notifica de inmediato sin pasar por revisión manual en
+     Resultados. **Bloqueada si el pool tiene alguna pregunta `texto_libre`** — se
+     valida en 3 capas: (a) UI del formulario deshabilita el checkbox mostrando el
+     motivo, (b) `updateExamen` la rechaza server-side si ya hay pool con texto_libre,
+     (c) en la asignación de pool (`preguntas-checklist.tsx` + `setPoolPreguntas`) las
+     preguntas texto_libre quedan deshabilitadas/filtradas si el examen ya tiene
+     `auto_calificacion=true`.
+3. **Módulo de Resultados** (`/admin/examenes/[id]/resultados`):
+   - Una fila por **sesión/intento** (no agrupado por participante con acordeón como
+     hacía GIAO v8 — simplificación consciente por tiempo, ver pendiente #10 arriba).
+   - Aprobar/Desaprobar individual, selección múltiple + "Marcar seleccionados:
+     Aprobado/No aprobado" — **marcar NUNCA envía correo**. Botón aparte **"Notificar
+     aprobados por correo"** manda el email a TODOS los de este examen con
+     `aprobado=true AND resultado_notificado=false` (no solo a los seleccionados en la
+     tabla — así lo pidió el usuario explícitamente).
+   - Detalle por sesión (`resultados/[sesionId]`): cada pregunta con la respuesta dada,
+     corrección automática visible para multiple/verdadero_falso, y botones ✓/✗ para
+     calificar manualmente cada `texto_libre` pendiente + atajo "Marcar todas
+     correctas". Recalcula puntaje/aprobado en cada calificación
+     (`recalcularPuntaje()`, refactorizado desde `finalizarSesion` para poder llamarse
+     también post-hoc, no solo al cerrar el examen).
+4. **Certificados** (`src/lib/exam/certificados.ts`):
+   - `emitirCertificado()`: numeración correlativa por certificación
+     (`serie_inicial` si es el primero, si no `max(numero_serie)+1`), vigencia 2 años.
+     **Deduplicado por participante** (no por sesión): si el mismo `parent_part` ya
+     tiene un certificado para esa certificación emitido desde OTRO intento, no genera
+     uno nuevo — evita folios duplicados si alguien aprueba en más de un intento.
+   - El folio se **asigna en el momento de marcar "Aprobado"** (individual o masivo),
+     no al notificar — así ya está listo cuando se decida mandar el correo (pedido
+     explícito del usuario, punto 6).
+   - `src/lib/email/plantillas/aprobado.ts` + `enviar-aprobado.ts`: correo con el folio
+     y vigencia. Comparte el bloqueante de la sección 8 (SMTP de INACIEP) — el código
+     está listo pero no se ha podido probar el envío real todavía.
+5. **Gotcha de tipos, otra vez:** `finalizarSesion()` tenía dos ramas con formas de
+   retorno distintas (`{completado} | Row | null`), rompiendo la inferencia en
+   `/examen/fin/page.tsx` al reasignar `sesion`. Fix: que TODAS las ramas devuelvan la
+   fila completa (`select("*")`), nunca un subconjunto de columnas. Mismo tipo de bug
+   que ya había pasado con `as const` en `bancos/actions.ts` — cuidado con funciones
+   compartidas que puedan devolver formas distintas entre ramas.
+6. **Verificado contra la API real de Supabase** (no solo build): la sintaxis de
+   filtro anidado `exam_items?select=banco_items!inner(tipo)&banco_items.tipo=eq.X`
+   (usada en `poolTieneTextoLibre`, `comenzarExamen`, y la página de editar examen)
+   sí funciona vía REST — probado con curl contra el proyecto real antes de confiar en
+   ella.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
@@ -284,10 +379,11 @@
    archivo.
 6. Conectar el repo a Vercel (repo ya existe y tiene código; deploy pospuesto a
    petición del usuario — ver sección 5).
-7. Construir el flujo público del examen (`/examen/login` → instrucciones → presentar
-   con cronómetro server-side → fin) — documentado en detalle en `CONTEXT.md` sección 1.
-   Es lo único del alcance de fase 1 que aún no se ha empezado del lado admin ya
-   completo (certificaciones, bancos, exámenes, participantes).
-8. Calificación manual de respuestas `texto_libre` y emisión de certificados/folio —
-   depende de que exista el flujo público (necesita `exam_respuestas` reales que
-   calificar). No iniciado.
+7. ~~Construir el flujo público del examen~~ **Hecho (2026-08-05)** — ver sección 9.
+8. ~~Calificación manual de `texto_libre` y emisión de certificados/folio~~ **Hecho
+   (2026-08-05)** — ver sección 10 (módulo de Resultados).
+9. Exportar respuestas/resultados a Excel (mencionado por el usuario, aún no
+   construido — pendiente para cuando se retome este módulo).
+10. Vista agrupada por participante con acordeón de todos sus intentos (GIAO v8 la
+    tenía; aquí se simplificó a una fila por sesión/intento en Resultados — funcional
+    pero menos pulido que el original; retomar si hace falta).

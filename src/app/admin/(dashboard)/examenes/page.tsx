@@ -101,6 +101,18 @@ export default async function ExamenesPage() {
 
                   <div className="flex shrink-0 flex-col items-end gap-2 text-xs">
                     <Link
+                      href={`/admin/examenes/${exam.id_exam}/participantes`}
+                      className="font-medium text-[#0d1b42] hover:underline"
+                    >
+                      Participantes
+                    </Link>
+                    <Link
+                      href={`/admin/examenes/${exam.id_exam}/resultados`}
+                      className="font-medium text-[#0d1b42] hover:underline"
+                    >
+                      Resultados
+                    </Link>
+                    <Link
                       href={`/admin/examenes/${exam.id_exam}/preguntas`}
                       className="font-medium text-[#0d1b42] hover:underline"
                     >

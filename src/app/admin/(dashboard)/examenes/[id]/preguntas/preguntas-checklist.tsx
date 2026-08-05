@@ -15,10 +15,12 @@ const TIPO_LABELS: Record<string, string> = {
 export function PreguntasChecklist({
   grupos,
   seleccionadas,
+  autoCalificacion = false,
   action,
 }: {
   grupos: Grupo[];
   seleccionadas: Set<number>;
+  autoCalificacion?: boolean;
   action: (formData: FormData) => Promise<void>;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -69,27 +71,37 @@ export function PreguntasChecklist({
             </p>
           ) : (
             <div className="flex flex-col gap-2">
-              {grupo.preguntas.map((p) => (
-                <label
-                  key={p.id_item}
-                  className="flex cursor-pointer items-start gap-2 text-sm text-slate-700"
-                >
-                  <input
-                    type="checkbox"
-                    name="item_ids"
-                    value={p.id_item}
-                    data-banco={grupo.id_banco}
-                    defaultChecked={seleccionadas.has(p.id_item)}
-                    className="mt-0.5 h-4 w-4 rounded border-slate-300"
-                  />
-                  <span>
-                    {p.pregunta}{" "}
-                    <span className="text-xs text-slate-400">
-                      ({TIPO_LABELS[p.tipo] ?? p.tipo})
+              {grupo.preguntas.map((p) => {
+                const bloqueada = autoCalificacion && p.tipo === "texto_libre";
+                return (
+                  <label
+                    key={p.id_item}
+                    className={`flex items-start gap-2 text-sm ${
+                      bloqueada
+                        ? "cursor-not-allowed text-slate-300"
+                        : "cursor-pointer text-slate-700"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      name="item_ids"
+                      value={p.id_item}
+                      data-banco={grupo.id_banco}
+                      defaultChecked={!bloqueada && seleccionadas.has(p.id_item)}
+                      disabled={bloqueada}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                    />
+                    <span>
+                      {p.pregunta}{" "}
+                      <span className="text-xs text-slate-400">
+                        ({TIPO_LABELS[p.tipo] ?? p.tipo})
+                        {bloqueada &&
+                          " — bloqueada por calificación automática"}
+                      </span>
                     </span>
-                  </span>
-                </label>
-              ))}
+                  </label>
+                );
+              })}
             </div>
           )}
         </div>

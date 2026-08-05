@@ -60,7 +60,14 @@ export async function comenzarExamen(
     };
   }
 
-  const seleccionadas = mezclar(idsDisponibles).slice(0, examen.num_preguntas);
+  // "secuencial": mismo orden para todos los participantes (por id_item).
+  // "aleatorio" (default): sorteo independiente para cada quien, igual que GIAO v8.
+  const ordenadas =
+    examen.orden_preguntas === "secuencial"
+      ? [...idsDisponibles].sort((a, b) => a - b)
+      : mezclar(idsDisponibles);
+
+  const seleccionadas = ordenadas.slice(0, examen.num_preguntas);
 
   await supabase
     .from("exam_sesiones")

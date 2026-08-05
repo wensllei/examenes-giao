@@ -1,7 +1,13 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
-import { generarCredenciales, eliminarParticipante } from "./actions";
+import {
+  generarCredenciales,
+  reenviarCredenciales,
+  crearNuevoIntento,
+  eliminarParticipante,
+} from "./actions";
 
 const ESTADO_PAGO_LABELS: Record<string, string> = {
   pagado: "Pagado",
@@ -18,82 +24,64 @@ const ESTADO_PAGO_STYLES: Record<string, string> = {
 };
 
 export default async function ParticipantesPage({
-  searchParams,
-}: PageProps<"/admin/participantes">) {
+  params,
+}: PageProps<"/admin/examenes/[id]/participantes">) {
   await requireAdmin();
-  const { examen: examenFiltro } = await searchParams;
+  const { id } = await params;
+  const examId = Number(id);
 
   const supabase = createAdminClient();
-
-  const { data: examenes } = await supabase
+  const { data: examen } = await supabase
     .from("examenes")
-    .select("id_exam, titulo")
-    .order("titulo", { ascending: true });
+    .select("id_exam, titulo, certificaciones(nombre)")
+    .eq("id_exam", examId)
+    .single();
 
-  let query = supabase
+  if (!examen) notFound();
+
+  const { data: participantes } = await supabase
     .from("participantes")
     .select(
-      "*, examenes(titulo), exam_sesiones(id_sesion, password_exam, completado, puntaje, aprobado, iniciado_en, email_enviado, created_at)"
+      "*, exam_sesiones(id_sesion, password_exam, completado, puntaje, aprobado, iniciado_en, email_enviado, created_at)"
     )
+    .eq("parent_exam", examId)
     .order("created_at", { ascending: false })
     .order("created_at", { ascending: false, foreignTable: "exam_sesiones" });
 
-  if (examenFiltro) {
-    query = query.eq("parent_exam", Number(examenFiltro));
-  }
-
-  const { data: participantes } = await query;
-
   return (
     <div>
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+        {examen.certificaciones?.nombre}
+      </p>
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-slate-900">
-            Participantes
+            Participantes — {examen.titulo}
           </h1>
           <p className="text-sm text-slate-500">
             Alta manual, credenciales de acceso y estado de cada intento.
           </p>
         </div>
-        <Link
-          href="/admin/participantes/nuevo"
-          className="rounded-lg bg-[#0d1b42] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#16295e]"
-        >
-          Nuevo participante
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/admin/examenes/${examId}/participantes/importar`}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
+          >
+            Importar desde Excel
+          </Link>
+          <Link
+            href={`/admin/examenes/${examId}/participantes/nuevo`}
+            className="rounded-lg bg-[#0d1b42] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#16295e]"
+          >
+            Nuevo participante
+          </Link>
+        </div>
       </div>
-
-      {examenes && examenes.length > 0 && (
-        <form className="mb-4 flex items-center gap-2" method="get">
-          <label htmlFor="examen" className="text-xs font-medium text-slate-500">
-            Filtrar por examen:
-          </label>
-          <select
-            id="examen"
-            name="examen"
-            defaultValue={examenFiltro ?? ""}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-slate-700 outline-none"
-          >
-            <option value="">Todos</option>
-            {examenes.map((e) => (
-              <option key={e.id_exam} value={e.id_exam}>
-                {e.titulo}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Filtrar
-          </button>
-        </form>
-      )}
 
       {!participantes || participantes.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <p className="text-sm text-slate-500">
-            Todavía no hay participantes registrados.
+            Todavía no hay participantes registrados en este examen.
           </p>
         </div>
       ) : (
@@ -102,7 +90,6 @@ export default async function ParticipantesPage({
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Participante</th>
-                <th className="px-4 py-3 font-medium">Examen</th>
                 <th className="px-4 py-3 font-medium">Pago</th>
                 <th className="px-4 py-3 font-medium">Credenciales / estado</th>
                 <th className="px-4 py-3 font-medium" />
@@ -121,9 +108,11 @@ export default async function ParticipantesPage({
                         {p.nombre}
                       </div>
                       <div className="text-xs text-slate-400">{p.email}</div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">
-                      {p.examenes?.titulo ?? "—"}
+                      {sesiones.length > 1 && (
+                        <div className="mt-0.5 text-xs text-slate-400">
+                          {sesiones.length} intentos
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span
@@ -153,8 +142,7 @@ export default async function ParticipantesPage({
                       ) : (
                         <div className="text-xs">
                           <div className="text-slate-600">
-                            Usuario:{" "}
-                            <span className="font-mono">{p.email}</span>
+                            Usuario: <span className="font-mono">{p.email}</span>
                           </div>
                           <div className="text-slate-600">
                             Contraseña:{" "}
@@ -168,11 +156,21 @@ export default async function ParticipantesPage({
                                 className={
                                   ultimaSesion.aprobado
                                     ? "font-medium text-emerald-700"
-                                    : "font-medium text-red-700"
+                                    : ultimaSesion.aprobado === false
+                                      ? "font-medium text-red-700"
+                                      : "font-medium text-amber-700"
                                 }
                               >
-                                Completado — {ultimaSesion.puntaje ?? "?"}%{" "}
-                                ({ultimaSesion.aprobado ? "aprobado" : "no aprobado"})
+                                Completado
+                                {ultimaSesion.puntaje != null &&
+                                  ` — ${ultimaSesion.puntaje}%`}{" "}
+                                (
+                                {ultimaSesion.aprobado === true
+                                  ? "aprobado"
+                                  : ultimaSesion.aprobado === false
+                                    ? "no aprobado"
+                                    : "pendiente de calificar"}
+                                )
                               </span>
                             ) : ultimaSesion.iniciado_en ? (
                               <span className="font-medium text-amber-700">
@@ -197,9 +195,9 @@ export default async function ParticipantesPage({
                                 : "correo no enviado"}
                             </span>
                             <form
-                              action={generarCredenciales.bind(
+                              action={reenviarCredenciales.bind(
                                 null,
-                                p.id_participante
+                                ultimaSesion.id_sesion
                               )}
                             >
                               <button
@@ -209,6 +207,19 @@ export default async function ParticipantesPage({
                                 Reenviar
                               </button>
                             </form>
+                            <form
+                              action={crearNuevoIntento.bind(
+                                null,
+                                p.id_participante
+                              )}
+                            >
+                              <button
+                                type="submit"
+                                className="font-medium text-[#0d1b42] hover:underline"
+                              >
+                                Nuevo intento
+                              </button>
+                            </form>
                           </div>
                         </div>
                       )}
@@ -216,7 +227,7 @@ export default async function ParticipantesPage({
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-3 text-xs">
                         <Link
-                          href={`/admin/participantes/${p.id_participante}/editar`}
+                          href={`/admin/examenes/${examId}/participantes/${p.id_participante}/editar`}
                           className="font-medium text-[#0d1b42] hover:underline"
                         >
                           Editar
@@ -225,7 +236,8 @@ export default async function ParticipantesPage({
                           <form
                             action={eliminarParticipante.bind(
                               null,
-                              p.id_participante
+                              p.id_participante,
+                              examId
                             )}
                           >
                             <button

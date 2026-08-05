@@ -7,15 +7,13 @@ import type { ParticipanteFormState } from "./actions";
 
 const initialState: ParticipanteFormState = { error: null };
 
-type ExamenOption = { id_exam: number; titulo: string; certNombre: string | null };
-
 export function ParticipanteForm({
+  examId,
   participante,
-  examenes,
   action,
 }: {
+  examId: number;
   participante?: Tables<"participantes">;
-  examenes: ExamenOption[];
   action: (
     prevState: ParticipanteFormState,
     formData: FormData
@@ -26,6 +24,7 @@ export function ParticipanteForm({
 
   return (
     <form action={formAction} className="flex max-w-lg flex-col gap-4">
+      <input type="hidden" name="parent_exam" value={examId} />
       {participante && (
         <input
           type="hidden"
@@ -33,46 +32,6 @@ export function ParticipanteForm({
           value={participante.id_participante}
         />
       )}
-
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="parent_exam" className="text-sm font-medium text-slate-700">
-          Examen *
-        </label>
-        {isEdit ? (
-          <>
-            <input
-              type="hidden"
-              name="parent_exam"
-              value={participante!.parent_exam}
-            />
-            <p className="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-600">
-              {examenes.find((e) => e.id_exam === participante!.parent_exam)?.titulo ??
-                `Examen #${participante!.parent_exam}`}
-            </p>
-            <p className="text-xs text-slate-400">
-              El examen no se puede cambiar una vez creado el participante.
-            </p>
-          </>
-        ) : (
-          <select
-            id="parent_exam"
-            name="parent_exam"
-            required
-            defaultValue=""
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-          >
-            <option value="" disabled>
-              Selecciona un examen
-            </option>
-            {examenes.map((e) => (
-              <option key={e.id_exam} value={e.id_exam}>
-                {e.certNombre ? `${e.certNombre} — ` : ""}
-                {e.titulo}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
@@ -216,7 +175,7 @@ export function ParticipanteForm({
           {isPending ? "Guardando…" : isEdit ? "Guardar cambios" : "Crear participante"}
         </button>
         <Link
-          href="/admin/participantes"
+          href={`/admin/examenes/${examId}/participantes`}
           className="text-sm font-medium text-slate-500 hover:text-slate-700"
         >
           Cancelar

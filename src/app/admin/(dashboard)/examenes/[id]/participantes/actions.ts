@@ -4,15 +4,76 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { crearSesionSiNecesario } from "@/lib/exam/credenciales";
+import { crearSesionSiNecesario, generarPassword } from "@/lib/exam/credenciales";
 import { enviarCredencialesExamen } from "@/lib/email/enviar-credenciales";
 
 export type ParticipanteFormState = { error: string | null };
 
+const TIPOS_ESTUDIANTE = ["R", "S"] as const;
+const FORMAS_PAGO = ["transferencia", "cortesia"] as const;
+const ESTADOS_PAGO = ["pendiente", "pagado", "cortesia", "fallido"] as const;
+
+type ParticipanteInput = {
+  parent_exam: number;
+  nombre: string;
+  email: string;
+  tipo_estudiante: (typeof TIPOS_ESTUDIANTE)[number];
+  monto: number | null;
+  forma_pago: (typeof FORMAS_PAGO)[number] | null;
+  stat_pag: (typeof ESTADOS_PAGO)[number];
+  fecha_pago: string | null;
+  notas: string | null;
+};
+
+function parseParticipanteInput(
+  formData: FormData,
+  parentExam: number
+): ParticipanteInput | { error: string } {
+  const nombre = String(formData.get("nombre") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const tipo_estudiante = String(formData.get("tipo_estudiante") ?? "S");
+  const montoRaw = String(formData.get("monto") ?? "").trim();
+  const forma_pago = String(formData.get("forma_pago") ?? "");
+  const stat_pag = String(formData.get("stat_pag") ?? "pagado");
+  const fecha_pago = String(formData.get("fecha_pago") ?? "").trim();
+  const notas = String(formData.get("notas") ?? "").trim();
+
+  if (!nombre) return { error: "El nombre es obligatorio." };
+  if (!email || !email.includes("@")) {
+    return { error: "Ingresa un correo electrónico válido." };
+  }
+  if (!TIPOS_ESTUDIANTE.includes(tipo_estudiante as (typeof TIPOS_ESTUDIANTE)[number])) {
+    return { error: "Tipo de participante inválido." };
+  }
+  if (!ESTADOS_PAGO.includes(stat_pag as (typeof ESTADOS_PAGO)[number])) {
+    return { error: "Estado de pago inválido." };
+  }
+  if (forma_pago && !FORMAS_PAGO.includes(forma_pago as (typeof FORMAS_PAGO)[number])) {
+    return { error: "Forma de pago inválida." };
+  }
+
+  const monto = montoRaw ? Number(montoRaw) : null;
+  if (monto !== null && (Number.isNaN(monto) || monto < 0)) {
+    return { error: "El monto debe ser un número mayor o igual a 0." };
+  }
+
+  return {
+    parent_exam: parentExam,
+    nombre,
+    email,
+    tipo_estudiante: tipo_estudiante as (typeof TIPOS_ESTUDIANTE)[number],
+    monto,
+    forma_pago: (forma_pago || null) as ParticipanteInput["forma_pago"],
+    stat_pag: stat_pag as (typeof ESTADOS_PAGO)[number],
+    fecha_pago: fecha_pago || null,
+    notas: notas || null,
+  };
+}
+
 /**
  * Envía el correo de credenciales para una sesión ya creada y marca
  * email_enviado. No lanza si falla el envío — las credenciales ya quedan
- * visibles en la UI del admin como respaldo (ver /admin/participantes).
+ * visibles en la UI del admin como respaldo.
  */
 async function enviarCredencialesSiAplica(
   supabase: ReturnType<typeof createAdminClient>,
@@ -53,77 +114,18 @@ async function enviarCredencialesSiAplica(
   }
 }
 
-const TIPOS_ESTUDIANTE = ["R", "S"] as const;
-const FORMAS_PAGO = ["transferencia", "cortesia"] as const;
-const ESTADOS_PAGO = ["pendiente", "pagado", "cortesia", "fallido"] as const;
-
-type ParticipanteInput = {
-  parent_exam: number;
-  nombre: string;
-  email: string;
-  tipo_estudiante: (typeof TIPOS_ESTUDIANTE)[number];
-  monto: number | null;
-  forma_pago: (typeof FORMAS_PAGO)[number] | null;
-  stat_pag: (typeof ESTADOS_PAGO)[number];
-  fecha_pago: string | null;
-  notas: string | null;
-};
-
-function parseParticipanteInput(
-  formData: FormData
-): ParticipanteInput | { error: string } {
-  const parent_exam = Number(formData.get("parent_exam"));
-  const nombre = String(formData.get("nombre") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const tipo_estudiante = String(formData.get("tipo_estudiante") ?? "S");
-  const montoRaw = String(formData.get("monto") ?? "").trim();
-  const forma_pago = String(formData.get("forma_pago") ?? "");
-  const stat_pag = String(formData.get("stat_pag") ?? "pagado");
-  const fecha_pago = String(formData.get("fecha_pago") ?? "").trim();
-  const notas = String(formData.get("notas") ?? "").trim();
-
-  if (!parent_exam || Number.isNaN(parent_exam)) {
-    return { error: "Selecciona un examen." };
-  }
-  if (!nombre) return { error: "El nombre es obligatorio." };
-  if (!email || !email.includes("@")) {
-    return { error: "Ingresa un correo electrónico válido." };
-  }
-  if (!TIPOS_ESTUDIANTE.includes(tipo_estudiante as (typeof TIPOS_ESTUDIANTE)[number])) {
-    return { error: "Tipo de participante inválido." };
-  }
-  if (!ESTADOS_PAGO.includes(stat_pag as (typeof ESTADOS_PAGO)[number])) {
-    return { error: "Estado de pago inválido." };
-  }
-  if (forma_pago && !FORMAS_PAGO.includes(forma_pago as (typeof FORMAS_PAGO)[number])) {
-    return { error: "Forma de pago inválida." };
-  }
-
-  const monto = montoRaw ? Number(montoRaw) : null;
-  if (monto !== null && (Number.isNaN(monto) || monto < 0)) {
-    return { error: "El monto debe ser un número mayor o igual a 0." };
-  }
-
-  return {
-    parent_exam,
-    nombre,
-    email,
-    tipo_estudiante: tipo_estudiante as (typeof TIPOS_ESTUDIANTE)[number],
-    monto,
-    forma_pago: (forma_pago || null) as ParticipanteInput["forma_pago"],
-    stat_pag: stat_pag as (typeof ESTADOS_PAGO)[number],
-    fecha_pago: fecha_pago || null,
-    notas: notas || null,
-  };
-}
-
 export async function createParticipante(
   _prevState: ParticipanteFormState,
   formData: FormData
 ): Promise<ParticipanteFormState> {
   await requireAdmin();
 
-  const parsed = parseParticipanteInput(formData);
+  const parentExam = Number(formData.get("parent_exam"));
+  if (!parentExam || Number.isNaN(parentExam)) {
+    return { error: "Examen inválido." };
+  }
+
+  const parsed = parseParticipanteInput(formData, parentExam);
   if ("error" in parsed) return { error: parsed.error };
 
   const supabase = createAdminClient();
@@ -160,8 +162,8 @@ export async function createParticipante(
     }
   }
 
-  revalidatePath("/admin/participantes");
-  redirect("/admin/participantes");
+  revalidatePath(`/admin/examenes/${parentExam}/participantes`);
+  redirect(`/admin/examenes/${parentExam}/participantes`);
 }
 
 export async function updateParticipante(
@@ -171,14 +173,14 @@ export async function updateParticipante(
   await requireAdmin();
 
   const id_participante = Number(formData.get("id_participante"));
-  if (!id_participante || Number.isNaN(id_participante)) {
+  const parentExam = Number(formData.get("parent_exam"));
+  if (!id_participante || Number.isNaN(id_participante) || !parentExam) {
     return { error: "Participante inválido." };
   }
 
-  const parsed = parseParticipanteInput(formData);
+  const parsed = parseParticipanteInput(formData, parentExam);
   if ("error" in parsed) return { error: parsed.error };
 
-  // parent_exam no es editable una vez creado el participante.
   const { parent_exam: _ignored, ...actualizables } = parsed;
 
   const supabase = createAdminClient();
@@ -192,10 +194,11 @@ export async function updateParticipante(
     return { error: "No se pudo actualizar el participante." };
   }
 
-  revalidatePath("/admin/participantes");
-  redirect("/admin/participantes");
+  revalidatePath(`/admin/examenes/${parentExam}/participantes`);
+  redirect(`/admin/examenes/${parentExam}/participantes`);
 }
 
+/** Genera credenciales solo si el participante todavía no tiene ninguna sesión. */
 export async function generarCredenciales(id_participante: number) {
   await requireAdmin();
 
@@ -223,10 +226,83 @@ export async function generarCredenciales(id_participante: number) {
     password: sesion.password_exam,
   });
 
-  revalidatePath("/admin/participantes");
+  revalidatePath(`/admin/examenes/${participante.parent_exam}/participantes`);
 }
 
-export async function eliminarParticipante(id_participante: number) {
+/**
+ * Reenvía el correo con la contraseña de la sesión más reciente (sin crear
+ * una nueva) — para cuando ya tiene credenciales pero no le llegó el correo.
+ */
+export async function reenviarCredenciales(id_sesion: number) {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+  const { data: sesion } = await supabase
+    .from("exam_sesiones")
+    .select("*, participantes(nombre, parent_exam)")
+    .eq("id_sesion", id_sesion)
+    .single();
+
+  if (!sesion || !sesion.participantes) return;
+
+  await enviarCredencialesSiAplica(supabase, {
+    idSesion: sesion.id_sesion,
+    parentExam: sesion.parent_exam,
+    email: sesion.email_cli,
+    nombre: sesion.participantes.nombre,
+    password: sesion.password_exam,
+  });
+
+  revalidatePath(`/admin/examenes/${sesion.parent_exam}/participantes`);
+}
+
+/**
+ * Concede un intento adicional: SIEMPRE crea una sesión nueva (a diferencia
+ * de generarCredenciales, que reutiliza una sin iniciar si ya existe) — para
+ * cuando el participante reporta un error/problema y necesita repetir.
+ */
+export async function crearNuevoIntento(id_participante: number) {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+  const { data: participante } = await supabase
+    .from("participantes")
+    .select("*")
+    .eq("id_participante", id_participante)
+    .single();
+
+  if (!participante) return;
+
+  const password = generarPassword();
+  const { data: sesion, error } = await supabase
+    .from("exam_sesiones")
+    .insert({
+      parent_exam: participante.parent_exam,
+      parent_part: participante.id_participante,
+      email_cli: participante.email,
+      tipo_estudiante: participante.tipo_estudiante,
+      password_exam: password,
+    })
+    .select("*")
+    .single();
+
+  if (error || !sesion) {
+    console.error("[crearNuevoIntento]", error);
+    return;
+  }
+
+  await enviarCredencialesSiAplica(supabase, {
+    idSesion: sesion.id_sesion,
+    parentExam: participante.parent_exam,
+    email: participante.email,
+    nombre: participante.nombre,
+    password,
+  });
+
+  revalidatePath(`/admin/examenes/${participante.parent_exam}/participantes`);
+}
+
+export async function eliminarParticipante(id_participante: number, parentExam: number) {
   await requireAdmin();
 
   const supabase = createAdminClient();
@@ -248,5 +324,5 @@ export async function eliminarParticipante(id_participante: number) {
 
   await supabase.from("participantes").delete().eq("id_participante", id_participante);
 
-  revalidatePath("/admin/participantes");
+  revalidatePath(`/admin/examenes/${parentExam}/participantes`);
 }
