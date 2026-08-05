@@ -260,6 +260,9 @@ export async function reenviarCredenciales(id_sesion: number) {
  * Concede un intento adicional: SIEMPRE crea una sesión nueva (a diferencia
  * de generarCredenciales, que reutiliza una sin iniciar si ya existe) — para
  * cuando el participante reporta un error/problema y necesita repetir.
+ *
+ * Mantiene la MISMA contraseña de su primer intento (no genera una nueva) —
+ * así el participante no tiene que aprender credenciales distintas cada vez.
  */
 export async function crearNuevoIntento(id_participante: number) {
   await requireAdmin();
@@ -273,7 +276,15 @@ export async function crearNuevoIntento(id_participante: number) {
 
   if (!participante) return;
 
-  const password = generarPassword();
+  const { data: primeraSesion } = await supabase
+    .from("exam_sesiones")
+    .select("password_exam")
+    .eq("parent_part", id_participante)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  const password = primeraSesion?.password_exam ?? generarPassword();
   const { data: sesion, error } = await supabase
     .from("exam_sesiones")
     .insert({

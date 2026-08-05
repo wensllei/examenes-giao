@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 
 /**
- * Emite el certificado para una sesión aprobada, o reutiliza el que ya
- * exista si el mismo participante (por cualquiera de sus otros intentos)
- * ya tiene uno para esta certificación — evita folios duplicados para la
- * misma persona, igual que GIAO v8 ("Evita duplicar certificado si el
- * participante ya tiene uno para esa certificación").
+ * Emite el certificado para una sesión aprobada. Si el mismo participante
+ * (por cualquiera de sus otros intentos) ya tiene un certificado para esta
+ * certificación, NO se duplica el folio — se **renueva**: se actualizan
+ * `fecha_emision`/`fecha_vigencia` sobre el certificado existente, mismo
+ * número de serie. Si es la primera vez, se crea uno nuevo.
  *
  * Numeración: correlativo por certificación, arrancando en `serie_inicial`
  * si todavía no hay ninguno emitido. Vigencia: 2 años desde la emisión.
@@ -21,36 +21,63 @@ export async function emitirCertificado(
     .eq("id_sesion", params.idSesion)
     .single();
 
-  // ¿Ya existe un certificado para este participante en esta certificación
-  // (emitido a partir de otro intento)? Si sí, no se duplica.
+  let existente: Database["public"]["Tables"]["certificados"]["Row"] | null = null;
+
   if (sesion?.parent_part) {
-    const { data: otrasSesiones } = await supabase
+    // ¿Este participante ya tiene un certificado para esta certificación,
+    // emitido desde CUALQUIERA de sus intentos (incluido este)?
+    const { data: sesionesParticipante } = await supabase
       .from("exam_sesiones")
       .select("id_sesion")
       .eq("parent_part", sesion.parent_part);
 
-    const idsSesiones = (otrasSesiones ?? []).map((s) => s.id_sesion);
+    const idsSesiones = (sesionesParticipante ?? []).map((s) => s.id_sesion);
 
-    const { data: existente } = await supabase
+    const { data } = await supabase
       .from("certificados")
       .select("*")
       .eq("parent_cert", params.idCert)
       .in("parent_sesion", idsSesiones)
       .maybeSingle();
 
-    if (existente) return existente;
+    existente = data;
+  } else {
+    // Sin participante asociado (caso raro) — solo se puede comparar por
+    // esta sesión exacta.
+    const { data } = await supabase
+      .from("certificados")
+      .select("*")
+      .eq("parent_cert", params.idCert)
+      .eq("parent_sesion", params.idSesion)
+      .maybeSingle();
+
+    existente = data;
   }
 
-  // ¿Ya existe específicamente para esta sesión? (idempotencia si se llama
-  // dos veces, ej. auto-notificación + aprobación manual del admin.)
-  const { data: existentePorSesion } = await supabase
-    .from("certificados")
-    .select("*")
-    .eq("parent_cert", params.idCert)
-    .eq("parent_sesion", params.idSesion)
-    .maybeSingle();
+  const fechaEmision = new Date();
+  const fechaVigencia = new Date(fechaEmision);
+  fechaVigencia.setFullYear(fechaVigencia.getFullYear() + 2);
 
-  if (existentePorSesion) return existentePorSesion;
+  if (existente) {
+    // Ya tiene folio (de esta sesión o de otro intento aprobado antes):
+    // se renueva la vigencia, se conserva el número de serie/folio.
+    const { data: renovado, error } = await supabase
+      .from("certificados")
+      .update({
+        fecha_emision: fechaEmision.toISOString(),
+        fecha_vigencia: fechaVigencia.toISOString(),
+      })
+      .eq("id_certificado", existente.id_certificado)
+      .select("*")
+      .single();
+
+    if (error) {
+      console.error("[emitirCertificado] renovación", error);
+      return existente;
+    }
+
+    return renovado ?? existente;
+  }
 
   const { data: certificacion } = await supabase
     .from("certificaciones")
@@ -71,10 +98,6 @@ export async function emitirCertificado(
   const numeroSerie = ultimo
     ? ultimo.numero_serie + 1
     : certificacion.serie_inicial;
-
-  const fechaEmision = new Date();
-  const fechaVigencia = new Date(fechaEmision);
-  fechaVigencia.setFullYear(fechaVigencia.getFullYear() + 2);
 
   const { data: nuevo, error } = await supabase
     .from("certificados")

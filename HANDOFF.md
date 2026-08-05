@@ -363,6 +363,43 @@ guardada en el repo): agrega `examenes.auto_calificacion`, `examenes.orden_pregu
    sí funciona vía REST — probado con curl contra el proyecto real antes de confiar en
    ella.
 
+## 11. 4 fixes tras prueba real de Resultados (2026-08-05)
+
+El usuario probó el módulo de Resultados de la sección 10 y reportó 4 cosas:
+
+1. **"Nuevo intento" cambiaba la contraseña** — no debía. Fix en
+   `examenes/[id]/participantes/actions.ts`: `crearNuevoIntento()` ahora busca la
+   `password_exam` de la **primera** sesión del participante (`order by created_at asc
+   limit 1`) y la reutiliza, en vez de llamar `generarPassword()`. Así el participante
+   conserva siempre la misma contraseña entre intentos.
+2. **"Ver respuestas" no mostraba nada** — **no era un bug**: se investigó con
+   `execute_sql` directo y la sesión de prueba (`id_sesion=1`) tenía `aprobado=true`
+   pero `iniciado_en=null` y `preguntas_json=null` — el usuario había probado el botón
+   "Aprobar" de Resultados sobre una sesión que nunca se presentó de verdad (quedó así
+   por un reset de datos de prueba de la sección 9). Se corrigió el dato de prueba
+   manualmente (`UPDATE exam_sesiones ... ; INSERT INTO exam_respuestas ...`) para
+   simular un intento real completo y así poder validar la pantalla. **Si en el futuro
+   alguien reporta esto de nuevo, primero revisar `preguntas_json`/`iniciado_en` de la
+   sesión antes de asumir que es un bug de la UI.**
+3. **Exportar respuestas a Excel**: nueva ruta
+   `/admin/examenes/[id]/resultados/exportar` (Route Handler, `xlsx`), una fila por
+   pregunta respondida (participante, email, intento, pregunta, tipo, respuesta dada,
+   respuesta correcta, si es correcta, puntaje de la sesión, aprobado). Botón "Exportar
+   a Excel" en la página de Resultados.
+4. **Certificados: renovar en vez de bloquear duplicado.** `lib/exam/certificados.ts`
+   reescrito: si el participante (por cualquiera de sus intentos) ya tiene un
+   certificado para esa certificación, ya NO se limita a devolverlo tal cual — lo
+   **renueva** (`UPDATE fecha_emision, fecha_vigencia`, mismo `numero_serie`/folio). Si
+   es la primera vez, se crea uno nuevo como antes. `marcarAprobado()` y
+   `aprobarYNotificar()` no cambiaron su forma de llamar a `emitirCertificado()`, el
+   comportamiento nuevo es transparente para ellos.
+
+Datos de prueba actuales tras esta sesión: `id_sesion=1` (examen `id_exam=1`) ahora
+tiene 3 `exam_respuestas` reales (multiple correcta, verdadero_falso correcta,
+texto_libre sin calificar), `completado=true`, `puntaje=100`, `aprobado=true`. Hay
+también una `id_sesion=2` vacía (sin iniciar) del mismo participante. Limpiar todo esto
+antes de producción real.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
@@ -382,8 +419,7 @@ guardada en el repo): agrega `examenes.auto_calificacion`, `examenes.orden_pregu
 7. ~~Construir el flujo público del examen~~ **Hecho (2026-08-05)** — ver sección 9.
 8. ~~Calificación manual de `texto_libre` y emisión de certificados/folio~~ **Hecho
    (2026-08-05)** — ver sección 10 (módulo de Resultados).
-9. Exportar respuestas/resultados a Excel (mencionado por el usuario, aún no
-   construido — pendiente para cuando se retome este módulo).
+9. ~~Exportar respuestas/resultados a Excel~~ **Hecho (2026-08-05)** — ver sección 11.
 10. Vista agrupada por participante con acordeón de todos sus intentos (GIAO v8 la
     tenía; aquí se simplificó a una fila por sesión/intento en Resultados — funcional
     pero menos pulido que el original; retomar si hace falta).

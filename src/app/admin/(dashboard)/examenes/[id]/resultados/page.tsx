@@ -61,15 +61,23 @@ export default async function ResultadosPage({
             de notificar cuando estés listo para avisarles por correo.
           </p>
         </div>
-        <form action={notificarAprobados.bind(null, examId)}>
-          <button
-            type="submit"
-            disabled={!hayAprobadosSinNotificar}
-            className="rounded-lg bg-[#0d1b42] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-40"
+        <div className="flex items-center gap-3">
+          <a
+            href={`/admin/examenes/${examId}/resultados/exportar`}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
           >
-            Notificar aprobados por correo
-          </button>
-        </form>
+            Exportar a Excel
+          </a>
+          <form action={notificarAprobados.bind(null, examId)}>
+            <button
+              type="submit"
+              disabled={!hayAprobadosSinNotificar}
+              className="rounded-lg bg-[#0d1b42] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Notificar aprobados por correo
+            </button>
+          </form>
+        </div>
       </div>
 
       {filas.length === 0 ? (
