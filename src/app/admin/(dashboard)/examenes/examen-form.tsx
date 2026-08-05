@@ -1,0 +1,243 @@
+"use client";
+
+import { useActionState } from "react";
+import Link from "next/link";
+import type { Tables } from "@/lib/supabase/database.types";
+import type { ExamenFormState } from "./actions";
+
+const initialState: ExamenFormState = { error: null };
+
+/** ISO (UTC) -> valor aceptado por <input type="datetime-local"> en hora local del navegador. */
+function isoToDatetimeLocal(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
+export function ExamenForm({
+  examen,
+  certificaciones,
+  action,
+}: {
+  examen?: Tables<"examenes">;
+  certificaciones: Pick<Tables<"certificaciones">, "id_cert" | "nombre">[];
+  action: (prevState: ExamenFormState, formData: FormData) => Promise<ExamenFormState>;
+}) {
+  const [state, formAction, isPending] = useActionState(action, initialState);
+  const isEdit = Boolean(examen);
+
+  return (
+    <form action={formAction} className="flex max-w-2xl flex-col gap-4">
+      {examen && <input type="hidden" name="id_exam" value={examen.id_exam} />}
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="parent_cert" className="text-sm font-medium text-slate-700">
+          Certificación *
+        </label>
+        <select
+          id="parent_cert"
+          name="parent_cert"
+          required
+          defaultValue={examen?.parent_cert ?? ""}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+        >
+          <option value="" disabled>
+            Selecciona una certificación
+          </option>
+          {certificaciones.map((c) => (
+            <option key={c.id_cert} value={c.id_cert}>
+              {c.nombre}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="titulo" className="text-sm font-medium text-slate-700">
+          Título *
+        </label>
+        <input
+          id="titulo"
+          name="titulo"
+          type="text"
+          required
+          defaultValue={examen?.titulo}
+          placeholder="Examen de certificación — Auditor Interno ISO 37001"
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="fecha_inicio"
+            className="text-sm font-medium text-slate-700"
+          >
+            Disponible desde *
+          </label>
+          <input
+            id="fecha_inicio"
+            name="fecha_inicio"
+            type="datetime-local"
+            required
+            defaultValue={isoToDatetimeLocal(examen?.fecha_inicio)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="fecha_fin" className="text-sm font-medium text-slate-700">
+            Disponible hasta *
+          </label>
+          <input
+            id="fecha_fin"
+            name="fecha_fin"
+            type="datetime-local"
+            required
+            defaultValue={isoToDatetimeLocal(examen?.fecha_fin)}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="num_preguntas"
+            className="text-sm font-medium text-slate-700"
+          >
+            # Preguntas *
+          </label>
+          <input
+            id="num_preguntas"
+            name="num_preguntas"
+            type="number"
+            min={1}
+            required
+            defaultValue={examen?.num_preguntas ?? 10}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="tiempo_total_min"
+            className="text-sm font-medium text-slate-700"
+          >
+            Tiempo (min) *
+          </label>
+          <input
+            id="tiempo_total_min"
+            name="tiempo_total_min"
+            type="number"
+            min={1}
+            required
+            defaultValue={examen?.tiempo_total_min ?? 60}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="puntaje_min"
+            className="text-sm font-medium text-slate-700"
+          >
+            Puntaje mín. (%) *
+          </label>
+          <input
+            id="puntaje_min"
+            name="puntaje_min"
+            type="number"
+            min={0}
+            max={100}
+            step="0.01"
+            required
+            defaultValue={examen?.puntaje_min ?? 70}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="intentos_max"
+            className="text-sm font-medium text-slate-700"
+          >
+            Intentos máx. *
+          </label>
+          <input
+            id="intentos_max"
+            name="intentos_max"
+            type="number"
+            min={1}
+            required
+            defaultValue={examen?.intentos_max ?? 1}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label
+          htmlFor="cert_descripcion"
+          className="text-sm font-medium text-slate-700"
+        >
+          Descripción pública de la certificación
+        </label>
+        <textarea
+          id="cert_descripcion"
+          name="cert_descripcion"
+          rows={2}
+          defaultValue={examen?.cert_descripcion ?? ""}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="msg_inicio" className="text-sm font-medium text-slate-700">
+          Mensaje de instrucciones (antes de iniciar)
+        </label>
+        <textarea
+          id="msg_inicio"
+          name="msg_inicio"
+          rows={2}
+          defaultValue={examen?.msg_inicio ?? ""}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+        />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="msg_fin" className="text-sm font-medium text-slate-700">
+          Mensaje final (al terminar)
+        </label>
+        <textarea
+          id="msg_fin"
+          name="msg_fin"
+          rows={2}
+          defaultValue={examen?.msg_fin ?? ""}
+          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+        />
+      </div>
+
+      {state.error && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {state.error}
+        </p>
+      )}
+
+      <div className="mt-2 flex items-center gap-3">
+        <button
+          type="submit"
+          disabled={isPending}
+          className="rounded-lg bg-[#0d1b42] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isPending ? "Guardando…" : isEdit ? "Guardar cambios" : "Crear examen"}
+        </button>
+        <Link
+          href="/admin/examenes"
+          className="text-sm font-medium text-slate-500 hover:text-slate-700"
+        >
+          Cancelar
+        </Link>
+      </div>
+    </form>
+  );
+}

@@ -14,7 +14,7 @@ const secciones = [
   {
     nombre: "Exámenes",
     descripcion: "Configuración, ventana de disponibilidad y pool de preguntas.",
-    href: null,
+    href: "/admin/examenes",
   },
   {
     nombre: "Participantes",

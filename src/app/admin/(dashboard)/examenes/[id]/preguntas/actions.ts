@@ -1,0 +1,47 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/supabase/require-admin";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export async function setPoolPreguntas(
+  parent_exam: number,
+  formData: FormData
+) {
+  await requireAdmin();
+
+  const idsSeleccionados = formData
+    .getAll("item_ids")
+    .map((v) => Number(v))
+    .filter((n) => !Number.isNaN(n));
+
+  const supabase = createAdminClient();
+
+  // Reemplazo completo del pool: se borra lo anterior y se inserta la
+  // selección actual. Simple y suficiente para el volumen de este proyecto.
+  const { error: deleteError } = await supabase
+    .from("exam_items")
+    .delete()
+    .eq("parent_exam", parent_exam);
+
+  if (deleteError) {
+    console.error("[setPoolPreguntas] delete", deleteError);
+    return;
+  }
+
+  if (idsSeleccionados.length > 0) {
+    const { error: insertError } = await supabase.from("exam_items").insert(
+      idsSeleccionados.map((parent_item) => ({ parent_exam, parent_item }))
+    );
+
+    if (insertError) {
+      console.error("[setPoolPreguntas] insert", insertError);
+      return;
+    }
+  }
+
+  revalidatePath(`/admin/examenes/${parent_exam}/preguntas`);
+  revalidatePath("/admin/examenes");
+  redirect("/admin/examenes");
+}
