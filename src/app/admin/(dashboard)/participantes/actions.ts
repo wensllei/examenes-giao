@@ -5,8 +5,53 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { crearSesionSiNecesario } from "@/lib/exam/credenciales";
+import { enviarCredencialesExamen } from "@/lib/email/enviar-credenciales";
 
 export type ParticipanteFormState = { error: string | null };
+
+/**
+ * Envía el correo de credenciales para una sesión ya creada y marca
+ * email_enviado. No lanza si falla el envío — las credenciales ya quedan
+ * visibles en la UI del admin como respaldo (ver /admin/participantes).
+ */
+async function enviarCredencialesSiAplica(
+  supabase: ReturnType<typeof createAdminClient>,
+  params: {
+    idSesion: number;
+    parentExam: number;
+    email: string;
+    nombre: string;
+    password: string;
+  }
+) {
+  const { data: examen } = await supabase
+    .from("examenes")
+    .select("titulo, fecha_inicio, fecha_fin, certificaciones(nombre)")
+    .eq("id_exam", params.parentExam)
+    .single();
+
+  if (!examen) return;
+
+  try {
+    await enviarCredencialesExamen({
+      to: params.email,
+      nombre: params.nombre,
+      tituloExamen: examen.titulo,
+      certNombre: examen.certificaciones?.nombre ?? null,
+      fechaInicio: examen.fecha_inicio,
+      fechaFin: examen.fecha_fin,
+      idExam: params.parentExam,
+      password: params.password,
+    });
+
+    await supabase
+      .from("exam_sesiones")
+      .update({ email_enviado: true })
+      .eq("id_sesion", params.idSesion);
+  } catch (err) {
+    console.error("[enviarCredencialesSiAplica]", err);
+  }
+}
 
 const TIPOS_ESTUDIANTE = ["R", "S"] as const;
 const FORMAS_PAGO = ["transferencia", "cortesia"] as const;
@@ -93,14 +138,22 @@ export async function createParticipante(
     return { error: "No se pudo crear el participante." };
   }
 
-  // Las cortesías generan credenciales automáticamente, igual que en GIAO v8.
+  // Las cortesías generan credenciales y envían el correo automáticamente,
+  // igual que en GIAO v8.
   if (parsed.forma_pago === "cortesia") {
     try {
-      await crearSesionSiNecesario(supabase, {
+      const { sesion } = await crearSesionSiNecesario(supabase, {
         parent_exam: parsed.parent_exam,
         parent_part: data.id_participante,
         email: parsed.email,
         tipo_estudiante: parsed.tipo_estudiante,
+      });
+      await enviarCredencialesSiAplica(supabase, {
+        idSesion: sesion.id_sesion,
+        parentExam: parsed.parent_exam,
+        email: parsed.email,
+        nombre: parsed.nombre,
+        password: sesion.password_exam,
       });
     } catch (err) {
       console.error("[createParticipante] crearSesionSiNecesario", err);
@@ -155,11 +208,19 @@ export async function generarCredenciales(id_participante: number) {
 
   if (!participante) return;
 
-  await crearSesionSiNecesario(supabase, {
+  const { sesion } = await crearSesionSiNecesario(supabase, {
     parent_exam: participante.parent_exam,
     parent_part: participante.id_participante,
     email: participante.email,
     tipo_estudiante: participante.tipo_estudiante,
+  });
+
+  await enviarCredencialesSiAplica(supabase, {
+    idSesion: sesion.id_sesion,
+    parentExam: participante.parent_exam,
+    email: participante.email,
+    nombre: participante.nombre,
+    password: sesion.password_exam,
   });
 
   revalidatePath("/admin/participantes");

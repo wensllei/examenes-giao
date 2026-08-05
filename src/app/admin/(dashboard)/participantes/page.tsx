@@ -33,7 +33,7 @@ export default async function ParticipantesPage({
   let query = supabase
     .from("participantes")
     .select(
-      "*, examenes(titulo), exam_sesiones(id_sesion, password_exam, completado, puntaje, aprobado, iniciado_en, created_at)"
+      "*, examenes(titulo), exam_sesiones(id_sesion, password_exam, completado, puntaje, aprobado, iniciado_en, email_enviado, created_at)"
     )
     .order("created_at", { ascending: false })
     .order("created_at", { ascending: false, foreignTable: "exam_sesiones" });
@@ -183,6 +183,32 @@ export default async function ParticipantesPage({
                                 Sin iniciar
                               </span>
                             )}
+                          </div>
+                          <div className="mt-1 flex items-center gap-2">
+                            <span
+                              className={
+                                ultimaSesion.email_enviado
+                                  ? "text-emerald-600"
+                                  : "text-slate-400"
+                              }
+                            >
+                              {ultimaSesion.email_enviado
+                                ? "✓ correo enviado"
+                                : "correo no enviado"}
+                            </span>
+                            <form
+                              action={generarCredenciales.bind(
+                                null,
+                                p.id_participante
+                              )}
+                            >
+                              <button
+                                type="submit"
+                                className="font-medium text-[#0d1b42] hover:underline"
+                              >
+                                Reenviar
+                              </button>
+                            </form>
                           </div>
                         </div>
                       )}

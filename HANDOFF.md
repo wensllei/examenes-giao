@@ -188,6 +188,86 @@
   escrito el archivo ni comiteado** — pendiente para la próxima sesión si no se hizo en
   esta).
 
+## 7. Admin: bancos, exámenes, participantes, navegación (2026-08-05)
+
+- **Bancos de preguntas** (`/admin/bancos`): CRUD completo + detalle por banco con lista
+  de preguntas. Preguntas (`banco_items`) soportan `multiple` (A-D, respuesta correcta),
+  `verdadero_falso`, `texto_libre` (calificación manual futura). Activar/desactivar en
+  vez de borrar (igual criterio que certificaciones).
+- **Importación masiva desde Excel** (`/admin/bancos/[id]/preguntas/importar`): pensada
+  para cargas de 150-200 preguntas de un jalón. Usa `xlsx` — **instalado desde el CDN
+  oficial de SheetJS** (`https://cdn.sheetjs.com/xlsx-latest/xlsx-latest.tgz`), NO desde
+  el registro de npm (esa versión tiene una vulnerabilidad — prototype pollution/ReDoS —
+  sin parche disponible ahí). Validación fila por fila compartida con el form individual
+  vía `pregunta-schema.ts`; reporta qué filas fallaron y por qué sin bloquear las demás.
+  Plantilla descargable en `/admin/bancos/[id]/preguntas/plantilla`. **Sin detección de
+  duplicados** — subir el mismo archivo dos veces duplica las preguntas.
+- **Exámenes** (`/admin/examenes`): CRUD con certificación, ventana de disponibilidad,
+  # preguntas, tiempo, puntaje mínimo, intentos máximos, mensajes. El listado avisa si
+  el pool de preguntas asignado es menor al `num_preguntas` configurado. **Modo prueba**:
+  toggle + token de 32 bytes hex (mismo criterio que GIAO v8), regenerable. **Asignación
+  de pool** (`/admin/examenes/[id]/preguntas`): checklist de preguntas activas de los
+  bancos de esa certificación, agrupado por banco, con "seleccionar todas/ninguna" —
+  guarda reemplazando `exam_items` por completo (delete + insert).
+- **Participantes** (`/admin/participantes`): alta manual/edición (examen no editable
+  tras crear), filtro por examen, columna de estado de pago y de
+  credenciales/resultado. `src/lib/exam/credenciales.ts` centraliza
+  `generarPassword()` (mismo alfabeto sin ambigüedades que GIAO v8: sin `I,O,l,0,1`) y
+  `crearSesionSiNecesario()` (evita duplicar sesión sin iniciar para el mismo
+  email+examen). Cortesías generan credenciales automático al crear; el resto tiene
+  botón "Generar credenciales". Eliminar solo si el participante no tiene ninguna
+  sesión (oculta el botón + valida de nuevo en servidor).
+- **Navegación entre módulos** (pedido explícito del usuario — "la navegación no es la
+  más adecuada"): barra persistente en el header (`nav-links.tsx`, Client Component con
+  `usePathname` para resaltar la sección activa) con los 5 módulos. Logo ahora enlaza a
+  `/admin`. Antes solo se podía "regresar" editando la URL a mano.
+- **Gotcha de tipos recurrente:** cuando una función de parseo puede devolver `{error}`
+  o un objeto de datos, usar un **tipo explícito con anotación de retorno**
+  (`function f(...): DataType | {error: string}`), NUNCA `as const` en cada return por
+  separado — rompe la inferencia de TypeScript contra los tipos estrictos de
+  `supabase-js` (`RejectExcessProperties`) con errores confusos. Ver
+  `certificaciones/actions.ts` (patrón correcto) vs. el primer intento en
+  `bancos/actions.ts` y `preguntas/actions.ts` que hubo que corregir.
+
+## 8. Email transaccional: código listo, envío bloqueado por incidente de seguridad externo (2026-08-05)
+
+- **Decisión de proveedor:** el usuario decidió usar el **SMTP propio de INACIEP**
+  (`mail.inaciep.mx`, cuenta `notificaciones@inaciep.mx`) en vez de Resend/Postmark —
+  ya lo paga sin límites de envío, y es el mismo enfoque que usaba GIAO v8 (PHPMailer +
+  SMTP del dominio). Instalado `nodemailer` (+ `@types/nodemailer`).
+- **Código construido y listo, no depende de nada pendiente:**
+  - `src/lib/email/transporter.ts` — cliente SMTP desde env vars.
+  - `src/lib/email/plantillas/credenciales.ts` — HTML con marca INACIEP (usa el logo
+    remoto `https://inaciep.mx/n_images/LOGO.png`, no hace falta inline).
+  - `src/lib/email/enviar-credenciales.ts` — arma y manda el correo, soporta
+    `EMAIL_BCC` (copia oculta, ej. a `contacto@inaciep.mx`).
+  - Conectado en `participantes/actions.ts` vía `enviarCredencialesSiAplica()`: se
+    dispara en cortesías (al crear) y en el botón "Generar credenciales"/"Reenviar".
+    Marca `exam_sesiones.email_enviado = true` si el envío fue exitoso; nunca lanza
+    (las credenciales igual quedan visibles en la UI del admin como respaldo).
+  - `scripts/test-smtp.mjs` — utilidad de diagnóstico
+    (`node --env-file=.env.local scripts/test-smtp.mjs [correo-destino]`).
+  - `.env.local` ya tiene `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
+    `EMAIL_FROM_NAME`, `EMAIL_FROM_ADDRESS`, `EMAIL_BCC`, `NEXT_PUBLIC_APP_URL`
+    completados por el usuario (no repetir valores aquí).
+- **🔴 Bloqueante externo, no es un bug del proyecto:** la conexión SMTP funciona
+  (`transporter.verify()` exitoso, login aceptado), pero el correo de prueba nunca
+  llegó. Diagnóstico vía cPanel → Track Delivery: la cuenta de correo
+  **`jrubio@inaciep.mx` está comprometida** y mandaba spam en ráfaga (decenas de
+  correos/minuto a Gmail/Yahoo/Hotmail sueltos) — agotó el límite de cPanel "max
+  defers and failures per hour (100/100)" para **todo el dominio** `inaciep.mx`, así
+  que ni siquiera nuestro correo de prueba pudo salir (se descarta cualquier saliente
+  del dominio mientras el contador esté al tope).
+  - Acción pendiente **del lado del usuario, fuera de este repo**: cambiar la
+    contraseña de `jrubio@inaciep.mx`, revisar forwarders/filtros sospechosos en esa
+    cuenta, pedirle a Neubox (hosting) que resetee el contador y evalúe activar "SMTP
+    Restrictions" a nivel servidor. El usuario dijo explícitamente que no lo resolverá
+    hoy — **no volver a preguntar por esto en cada sesión, solo retomar cuando el
+    usuario avise que ya lo arregló.**
+  - Una vez resuelto: correr `node --env-file=.env.local scripts/test-smtp.mjs
+    wensllei@gmail.com` para confirmar antes de dar por bueno el envío real de
+    credenciales a participantes.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
@@ -197,9 +277,17 @@
    `anon`/`authenticated` (ver aviso WARN de `get_advisors`, sección 1 punto 5).
 3. Workflow de GitHub Actions para evitar que Supabase Free pause el proyecto tras 7
    días de inactividad.
-4. Elegir proveedor de email transaccional (Resend vs Postmark) e implementar el envío
-   de credenciales.
+4. ~~Elegir proveedor de email transaccional~~ **Decidido (2026-08-05): SMTP propio de
+   INACIEP.** Código construido, envío real bloqueado por un incidente de seguridad
+   ajeno al proyecto (cuenta de correo `jrubio@inaciep.mx` comprometida) — ver sección 8.
 5. ~~Arrancar el proyecto Next.js~~ **Hecho (2026-08-04)** — ver sección 5 de este
    archivo.
 6. Conectar el repo a Vercel (repo ya existe y tiene código; deploy pospuesto a
    petición del usuario — ver sección 5).
+7. Construir el flujo público del examen (`/examen/login` → instrucciones → presentar
+   con cronómetro server-side → fin) — documentado en detalle en `CONTEXT.md` sección 1.
+   Es lo único del alcance de fase 1 que aún no se ha empezado del lado admin ya
+   completo (certificaciones, bancos, exámenes, participantes).
+8. Calificación manual de respuestas `texto_libre` y emisión de certificados/folio —
+   depende de que exista el flujo público (necesita `exam_respuestas` reales que
+   calificar). No iniciado.
