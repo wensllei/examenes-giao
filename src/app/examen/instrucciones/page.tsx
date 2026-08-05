@@ -1,0 +1,107 @@
+import Image from "next/image";
+import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getExamSessionId } from "@/lib/exam/session-cookie";
+import { ComenzarButton } from "./comenzar-button";
+
+export default async function InstruccionesPage() {
+  const idSesion = await getExamSessionId();
+  if (!idSesion) redirect("/examen/login");
+
+  const supabase = createAdminClient();
+  const { data: sesion } = await supabase
+    .from("exam_sesiones")
+    .select("*")
+    .eq("id_sesion", idSesion)
+    .single();
+
+  if (!sesion) redirect("/examen/login");
+  if (sesion.completado) redirect("/examen/fin");
+  if (sesion.iniciado_en) redirect("/examen/pregunta");
+
+  const { data: examen } = await supabase
+    .from("examenes")
+    .select("*, certificaciones(nombre)")
+    .eq("id_exam", sesion.parent_exam)
+    .single();
+
+  if (!examen) redirect("/examen/login");
+
+  const ahora = new Date();
+  const estado =
+    ahora < new Date(examen.fecha_inicio)
+      ? "antes"
+      : ahora > new Date(examen.fecha_fin)
+        ? "despues"
+        : "activo";
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <div className="mb-6 flex justify-center">
+          <Image src="/logo.png" alt="INACIEP" width={200} height={52} priority />
+        </div>
+
+        <p className="text-center text-xs font-medium uppercase tracking-wide text-slate-400">
+          {examen.certificaciones?.nombre}
+        </p>
+        <h1 className="mb-6 text-center text-lg font-semibold text-slate-900">
+          {examen.titulo}
+        </h1>
+
+        <div className="mb-6 grid grid-cols-3 gap-3 text-center">
+          <div className="rounded-lg bg-slate-50 p-3">
+            <div className="text-xl font-bold text-[#0d1b42]">
+              {examen.num_preguntas}
+            </div>
+            <div className="text-xs text-slate-500">preguntas</div>
+          </div>
+          <div className="rounded-lg bg-slate-50 p-3">
+            <div className="text-xl font-bold text-[#0d1b42]">
+              {examen.tiempo_total_min}
+            </div>
+            <div className="text-xs text-slate-500">minutos</div>
+          </div>
+          <div className="rounded-lg bg-slate-50 p-3">
+            <div className="text-xl font-bold text-[#0d1b42]">
+              {examen.puntaje_min}%
+            </div>
+            <div className="text-xs text-slate-500">para aprobar</div>
+          </div>
+        </div>
+
+        {examen.msg_inicio && (
+          <p className="mb-6 whitespace-pre-line text-sm text-slate-600">
+            {examen.msg_inicio}
+          </p>
+        )}
+
+        <p className="mb-6 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          No cierres ni recargues el navegador una vez que inicies — el examen
+          no se puede pausar y el cronómetro no se detiene.
+        </p>
+
+        {estado === "antes" && (
+          <p className="text-center text-sm text-slate-500">
+            Este examen todavía no está disponible. Podrás comenzar el{" "}
+            {new Date(examen.fecha_inicio).toLocaleString("es-MX", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+            .
+          </p>
+        )}
+        {estado === "despues" && (
+          <p className="text-center text-sm text-slate-500">
+            La ventana para presentar este examen ya cerró.
+          </p>
+        )}
+        {estado === "activo" && (
+          <div className="flex justify-center">
+            <ComenzarButton />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
