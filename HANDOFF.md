@@ -445,13 +445,35 @@ calificar a alguien que nunca presentó. Corregido:
   seguir insistiendo en probar envíos mientras tanto, es ruido inútil contra el mismo
   bloqueo.
 
+## 14. Endurecimiento de seguridad en Supabase (2026-08-06)
+
+- **`rls_auto_enable()` resuelto.** Investigado con `pg_get_functiondef`: es una función
+  `event_trigger` que Supabase agrega a todo proyecto nuevo (activa RLS automático al
+  crear una tabla) — no viene de nuestras migraciones. El aviso WARN de `get_advisors`
+  era básicamente un falso positivo: las funciones `event_trigger` no se pueden invocar
+  directo vía RPC/PostgREST, solo las dispara el evento `CREATE TABLE`. Se revocó el
+  `EXECUTE` de todas formas por higiene:
+  - **Ojo con este gotcha:** el primer intento (`0004_endurecer_rls_auto_enable.sql`,
+    `revoke ... from anon, authenticated`) **no funcionó** — el grant real estaba en el
+    pseudo-rol `PUBLIC` (que todo rol hereda automáticamente), no en `anon`/`authenticated`
+    directamente. Hubo que hacer `0005_revocar_public_rls_auto_enable.sql`
+    (`revoke ... from public; grant ... to postgres;`). Verificado con
+    `information_schema.routine_privileges` antes y después, y se confirmó que el event
+    trigger sigue funcionando (`create table` de prueba → `relrowsecurity = true`).
+- **"Leaked Password Protection" (HaveIBeenPwned) — bloqueado por plan.** El toggle
+  "Prevent use of leaked passwords" en Authentication → Sign In/Providers → Email dice
+  explícitamente *"Only available on Pro plan and above"* — no se puede activar en
+  Supabase Free. Coherente con la decisión ya tomada de quedarse en Free por costo — no
+  es un pendiente de acción, es una limitación conocida y aceptada del plan actual.
+- **Aprovechado el mismo panel:** el usuario subió `Minimum password length` de `6` a
+  `8` (gratis, sin restricción de plan) — mejora menor pero sin costo.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
    sección 1, punto 5 y sección 2 de este archivo.
-2. Revisar la función `public.rls_auto_enable()` (`SECURITY DEFINER`, preexistente en el
-   proyecto Supabase, no viene de nuestra migración) — decidir si revocar `EXECUTE` para
-   `anon`/`authenticated` (ver aviso WARN de `get_advisors`, sección 1 punto 5).
+2. ~~Revisar la función `public.rls_auto_enable()`~~ **Hecho (2026-08-06)** — ver
+   sección 14.
 3. Workflow de GitHub Actions para evitar que Supabase Free pause el proyecto tras 7
    días de inactividad.
 4. ~~Elegir proveedor de email transaccional~~ **Decidido (2026-08-05): SMTP propio de
