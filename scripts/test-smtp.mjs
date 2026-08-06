@@ -7,10 +7,17 @@
 
 import nodemailer from "nodemailer";
 
+// `node --env-file` NO hace expansión de variables ($VAR), pero Next.js sí
+// (usa dotenv + dotenv-expand) — por eso en .env.local escapamos "$" como
+// "\$" para que Next.js no intente expandirlo como referencia a otra
+// variable. Node deja ese backslash literal, así que lo quitamos aquí a
+// mano para que ambos lean la MISMA contraseña real.
+const unescape = (v) => v?.replace(/\\\$/g, "$");
+
 const host = process.env.SMTP_HOST;
 const port = Number(process.env.SMTP_PORT ?? 465);
 const user = process.env.SMTP_USER;
-const pass = process.env.SMTP_PASSWORD;
+const pass = unescape(process.env.SMTP_PASSWORD);
 
 if (!host || !user || !pass) {
   console.error("Faltan SMTP_HOST / SMTP_USER / SMTP_PASSWORD en .env.local");
