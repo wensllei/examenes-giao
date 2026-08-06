@@ -1,128 +1,182 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/supabase/database.types";
+import type { Database, Tables } from "@/lib/supabase/database.types";
+
+export type CertificadoConEventos = {
+  certificado: Tables<"certificados">;
+  eventos: Tables<"certificado_eventos">[];
+};
 
 /**
- * Emite el certificado para una sesión aprobada. Si el mismo participante
- * (por cualquiera de sus otros intentos) ya tiene un certificado para esta
- * certificación, NO se duplica el folio — se **renueva**: se actualizan
- * `fecha_emision`/`fecha_vigencia` sobre el certificado existente, mismo
- * número de serie. Si es la primera vez, se crea uno nuevo.
+ * Emite (primera vez) o recertifica (si el participante ya tiene folio en
+ * esta certificación) el certificado de una sesión aprobada.
  *
- * Numeración: correlativo por certificación, arrancando en `serie_inicial`
- * si todavía no hay ninguno emitido. Vigencia: 2 años desde la emisión.
+ * - `certificados` es el folio maestro: UNO por participante+certificación,
+ *   `numero_serie` no cambia nunca una vez asignado.
+ * - `certificado_eventos` es la cronología: una fila por cada emisión o
+ *   recertificación. El año y el sufijo "-R{año}" del folio salen del
+ *   evento MÁS RECIENTE, no de la tabla maestra.
+ *
+ * Idempotente: si ya existe un evento para esta misma sesión (ej. se llamó
+ * dos veces por auto-notificación + aprobación manual), no duplica nada.
  */
 export async function emitirCertificado(
   supabase: SupabaseClient<Database>,
   params: { idSesion: number; idCert: number }
-) {
+): Promise<CertificadoConEventos | null> {
   const { data: sesion } = await supabase
     .from("exam_sesiones")
-    .select("parent_part")
+    .select("parent_part, tipo_estudiante")
     .eq("id_sesion", params.idSesion)
     .single();
 
-  let existente: Database["public"]["Tables"]["certificados"]["Row"] | null = null;
-
-  if (sesion?.parent_part) {
-    // ¿Este participante ya tiene un certificado para esta certificación,
-    // emitido desde CUALQUIERA de sus intentos (incluido este)?
-    const { data: sesionesParticipante } = await supabase
-      .from("exam_sesiones")
-      .select("id_sesion")
-      .eq("parent_part", sesion.parent_part);
-
-    const idsSesiones = (sesionesParticipante ?? []).map((s) => s.id_sesion);
-
-    const { data } = await supabase
-      .from("certificados")
-      .select("*")
-      .eq("parent_cert", params.idCert)
-      .in("parent_sesion", idsSesiones)
-      .maybeSingle();
-
-    existente = data;
-  } else {
-    // Sin participante asociado (caso raro) — solo se puede comparar por
-    // esta sesión exacta.
-    const { data } = await supabase
-      .from("certificados")
-      .select("*")
-      .eq("parent_cert", params.idCert)
-      .eq("parent_sesion", params.idSesion)
-      .maybeSingle();
-
-    existente = data;
-  }
-
-  const fechaEmision = new Date();
-  const fechaVigencia = new Date(fechaEmision);
-  fechaVigencia.setFullYear(fechaVigencia.getFullYear() + 2);
-
-  if (existente) {
-    // Ya tiene folio (de esta sesión o de otro intento aprobado antes):
-    // se renueva la vigencia, se conserva el número de serie/folio.
-    const { data: renovado, error } = await supabase
-      .from("certificados")
-      .update({
-        fecha_emision: fechaEmision.toISOString(),
-        fecha_vigencia: fechaVigencia.toISOString(),
-      })
-      .eq("id_certificado", existente.id_certificado)
-      .select("*")
-      .single();
-
-    if (error) {
-      console.error("[emitirCertificado] renovación", error);
-      return existente;
-    }
-
-    return renovado ?? existente;
+  if (!sesion?.parent_part) {
+    console.error("[emitirCertificado] la sesión no tiene participante asociado");
+    return null;
   }
 
   const { data: certificacion } = await supabase
     .from("certificaciones")
-    .select("prefijo, serie_inicial")
+    .select("prefijo, serie_inicial, sede")
     .eq("id_cert", params.idCert)
     .single();
 
   if (!certificacion) return null;
 
-  const { data: ultimo } = await supabase
+  const { data: existente } = await supabase
     .from("certificados")
-    .select("numero_serie")
+    .select("*")
     .eq("parent_cert", params.idCert)
-    .order("numero_serie", { ascending: false })
+    .eq("parent_participante", sesion.parent_part)
+    .maybeSingle();
+
+  const ahora = new Date();
+  const anio = ahora.getFullYear();
+  const fechaVigencia = new Date(ahora);
+  fechaVigencia.setFullYear(fechaVigencia.getFullYear() + 2);
+
+  let certificado = existente;
+
+  if (!certificado) {
+    // Primera emisión: numero_serie correlativo por certificación.
+    const { data: ultimo } = await supabase
+      .from("certificados")
+      .select("numero_serie")
+      .eq("parent_cert", params.idCert)
+      .order("numero_serie", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const numeroSerie = ultimo ? ultimo.numero_serie + 1 : certificacion.serie_inicial;
+
+    const { data: nuevo, error } = await supabase
+      .from("certificados")
+      .insert({
+        parent_cert: params.idCert,
+        parent_participante: sesion.parent_part,
+        prefijo: certificacion.prefijo,
+        numero_serie: numeroSerie,
+        tipo_estudiante: sesion.tipo_estudiante,
+        sede: certificacion.sede,
+      })
+      .select("*")
+      .single();
+
+    if (error || !nuevo) {
+      console.error("[emitirCertificado] insert certificados", error);
+      return null;
+    }
+    certificado = nuevo;
+  } else {
+    // Ya tenía folio: refresca el tipo/sede por si cambiaron.
+    await supabase
+      .from("certificados")
+      .update({ tipo_estudiante: sesion.tipo_estudiante, sede: certificacion.sede })
+      .eq("id_certificado", certificado.id_certificado);
+  }
+
+  const { data: eventoExistente } = await supabase
+    .from("certificado_eventos")
+    .select("*")
+    .eq("parent_certificado", certificado.id_certificado)
+    .eq("parent_sesion", params.idSesion)
+    .maybeSingle();
+
+  if (!eventoExistente) {
+    const { count: totalEventosPrevios } = await supabase
+      .from("certificado_eventos")
+      .select("id_evento", { count: "exact", head: true })
+      .eq("parent_certificado", certificado.id_certificado);
+
+    const { error: errorEvento } = await supabase.from("certificado_eventos").insert({
+      parent_certificado: certificado.id_certificado,
+      parent_sesion: params.idSesion,
+      tipo_evento: totalEventosPrevios && totalEventosPrevios > 0 ? "recertificacion" : "certificacion",
+      anio,
+      fecha_emision: ahora.toISOString(),
+      fecha_vigencia: fechaVigencia.toISOString(),
+    });
+
+    if (errorEvento) {
+      console.error("[emitirCertificado] insert certificado_eventos", errorEvento);
+    }
+  }
+
+  const { data: eventos } = await supabase
+    .from("certificado_eventos")
+    .select("*")
+    .eq("parent_certificado", certificado.id_certificado)
+    .order("fecha_emision", { ascending: true });
+
+  return { certificado, eventos: eventos ?? [] };
+}
+
+export async function obtenerCertificadoDeSesion(
+  supabase: SupabaseClient<Database>,
+  idSesion: number
+): Promise<CertificadoConEventos | null> {
+  const { data: evento } = await supabase
+    .from("certificado_eventos")
+    .select("parent_certificado")
+    .eq("parent_sesion", idSesion)
     .limit(1)
     .maybeSingle();
 
-  const numeroSerie = ultimo
-    ? ultimo.numero_serie + 1
-    : certificacion.serie_inicial;
+  if (!evento) return null;
 
-  const { data: nuevo, error } = await supabase
+  const { data: certificado } = await supabase
     .from("certificados")
-    .insert({
-      parent_cert: params.idCert,
-      parent_sesion: params.idSesion,
-      prefijo: certificacion.prefijo,
-      numero_serie: numeroSerie,
-      fecha_emision: fechaEmision.toISOString(),
-      fecha_vigencia: fechaVigencia.toISOString(),
-    })
     .select("*")
+    .eq("id_certificado", evento.parent_certificado)
     .single();
 
-  if (error) {
-    console.error("[emitirCertificado]", error);
-    return null;
-  }
+  if (!certificado) return null;
 
-  return nuevo;
+  const { data: eventos } = await supabase
+    .from("certificado_eventos")
+    .select("*")
+    .eq("parent_certificado", certificado.id_certificado)
+    .order("fecha_emision", { ascending: true });
+
+  return { certificado, eventos: eventos ?? [] };
 }
 
-export function folioCertificado(certificado: {
-  prefijo: string;
-  numero_serie: number;
-}) {
-  return `${certificado.prefijo}-${String(certificado.numero_serie).padStart(5, "0")}`;
+/** Formato: prefijo/tipo_estudiante-año/numero_serieSede, +"-R{año}" si ya se recertificó. */
+export function folioCertificado({ certificado, eventos }: CertificadoConEventos): string {
+  const ultimo = eventos[eventos.length - 1];
+  const anio = ultimo?.anio ?? new Date().getFullYear();
+  const numero = String(certificado.numero_serie).padStart(3, "0");
+  const base = `${certificado.prefijo}/${certificado.tipo_estudiante}-${anio}/${numero}${certificado.sede}`;
+  return eventos.length > 1 ? `${base}-R${anio}` : base;
+}
+
+/** Vigencia del evento más reciente (emisión original o última recertificación). */
+export function fechaVigenciaActual({ eventos }: CertificadoConEventos): string | null {
+  return eventos[eventos.length - 1]?.fecha_vigencia ?? null;
+}
+
+/** "C2021, R2023, R2026" — historial legible para mostrar en el admin. */
+export function cronologiaTexto({ eventos }: CertificadoConEventos): string {
+  return eventos
+    .map((e) => `${e.tipo_evento === "certificacion" ? "C" : "R"}${e.anio}`)
+    .join(", ");
 }

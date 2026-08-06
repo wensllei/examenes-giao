@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import { emitirCertificado, folioCertificado } from "./certificados";
+import { emitirCertificado, folioCertificado, fechaVigenciaActual } from "./certificados";
 import { enviarNotificacionAprobado } from "@/lib/email/enviar-aprobado";
 
 /**
@@ -137,6 +137,9 @@ export async function aprobarYNotificar(
 
   if (!certificado) return false;
 
+  const fechaVigencia = fechaVigenciaActual(certificado);
+  if (!fechaVigencia) return false;
+
   try {
     await enviarNotificacionAprobado({
       to: sesion.email_cli,
@@ -144,7 +147,7 @@ export async function aprobarYNotificar(
       tituloExamen: sesion.examenes.titulo,
       certNombre: sesion.examenes.certificaciones?.nombre ?? null,
       folio: folioCertificado(certificado),
-      fechaVigencia: certificado.fecha_vigencia,
+      fechaVigencia,
     });
 
     await supabase

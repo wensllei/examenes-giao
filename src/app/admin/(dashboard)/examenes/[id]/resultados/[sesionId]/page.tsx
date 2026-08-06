@@ -2,7 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
-import { folioCertificado } from "@/lib/exam/certificados";
+import {
+  obtenerCertificadoDeSesion,
+  folioCertificado,
+  cronologiaTexto,
+} from "@/lib/exam/certificados";
 import {
   calificarRespuesta,
   marcarTodasCorrectas,
@@ -35,19 +39,11 @@ export default async function DetalleResultadoPage({
 
   const preguntasIds = (sesion.preguntas_json as number[] | null) ?? [];
 
-  const [{ data: items }, { data: respuestas }, { data: certificado }] =
-    await Promise.all([
-      supabase.from("banco_items").select("*").in("id_item", preguntasIds),
-      supabase
-        .from("exam_respuestas")
-        .select("*")
-        .eq("parent_sesion", idSesion),
-      supabase
-        .from("certificados")
-        .select("*")
-        .eq("parent_sesion", idSesion)
-        .maybeSingle(),
-    ]);
+  const [{ data: items }, { data: respuestas }, certificado] = await Promise.all([
+    supabase.from("banco_items").select("*").in("id_item", preguntasIds),
+    supabase.from("exam_respuestas").select("*").eq("parent_sesion", idSesion),
+    obtenerCertificadoDeSesion(supabase, idSesion),
+  ]);
 
   const itemsPorId = new Map((items ?? []).map((it) => [it.id_item, it]));
   const respuestasPorPregunta = new Map(
@@ -78,9 +74,21 @@ export default async function DetalleResultadoPage({
             Mínimo para aprobar: {sesion.examenes?.puntaje_min}%
           </p>
           {certificado && (
-            <p className="mt-1 text-sm font-medium text-emerald-700">
-              Certificado: {folioCertificado(certificado)}
-            </p>
+            <>
+              <p className="mt-1 text-sm font-medium text-emerald-700">
+                Certificado: {folioCertificado(certificado)}
+                {!certificado.certificado.condicion && (
+                  <span className="ml-2 text-xs font-normal text-red-600">
+                    (Inactivo)
+                  </span>
+                )}
+              </p>
+              {certificado.eventos.length > 1 && (
+                <p className="text-xs text-slate-400">
+                  Cronología: {cronologiaTexto(certificado)}
+                </p>
+              )}
+            </>
           )}
         </div>
 

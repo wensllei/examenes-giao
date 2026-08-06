@@ -138,34 +138,37 @@ export type Database = {
       }
       certificados: {
         Row: {
+          condicion: boolean
           created_at: string
-          fecha_emision: string
-          fecha_vigencia: string
           id_certificado: number
           numero_serie: number
           parent_cert: number
-          parent_sesion: number
+          parent_participante: number
           prefijo: string
+          sede: string
+          tipo_estudiante: string
         }
         Insert: {
+          condicion?: boolean
           created_at?: string
-          fecha_emision?: string
-          fecha_vigencia: string
           id_certificado?: never
           numero_serie: number
           parent_cert: number
-          parent_sesion: number
+          parent_participante: number
           prefijo: string
+          sede: string
+          tipo_estudiante: string
         }
         Update: {
+          condicion?: boolean
           created_at?: string
-          fecha_emision?: string
-          fecha_vigencia?: string
           id_certificado?: never
           numero_serie?: number
           parent_cert?: number
-          parent_sesion?: number
+          parent_participante?: number
           prefijo?: string
+          sede?: string
+          tipo_estudiante?: string
         }
         Relationships: [
           {
@@ -176,7 +179,55 @@ export type Database = {
             referencedColumns: ["id_cert"]
           },
           {
-            foreignKeyName: "certificados_parent_sesion_fkey"
+            foreignKeyName: "certificados_parent_participante_fkey"
+            columns: ["parent_participante"]
+            isOneToOne: false
+            referencedRelation: "participantes"
+            referencedColumns: ["id_participante"]
+          },
+        ]
+      }
+      certificado_eventos: {
+        Row: {
+          anio: number
+          created_at: string
+          fecha_emision: string
+          fecha_vigencia: string
+          id_evento: number
+          parent_certificado: number
+          parent_sesion: number
+          tipo_evento: string
+        }
+        Insert: {
+          anio: number
+          created_at?: string
+          fecha_emision?: string
+          fecha_vigencia: string
+          id_evento?: never
+          parent_certificado: number
+          parent_sesion: number
+          tipo_evento: string
+        }
+        Update: {
+          anio?: number
+          created_at?: string
+          fecha_emision?: string
+          fecha_vigencia?: string
+          id_evento?: never
+          parent_certificado?: number
+          parent_sesion?: number
+          tipo_evento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificado_eventos_parent_certificado_fkey"
+            columns: ["parent_certificado"]
+            isOneToOne: false
+            referencedRelation: "certificados"
+            referencedColumns: ["id_certificado"]
+          },
+          {
+            foreignKeyName: "certificado_eventos_parent_sesion_fkey"
             columns: ["parent_sesion"]
             isOneToOne: false
             referencedRelation: "exam_sesiones"
