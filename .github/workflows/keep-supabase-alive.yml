@@ -1,0 +1,36 @@
+name: Keep Supabase alive
+
+# Supabase Free pausa el proyecto tras 7 días sin actividad. Este workflow
+# hace una consulta trivial (de solo lectura, bloqueada por RLS pero eso no
+# importa — igual cuenta como actividad) un par de veces por semana para
+# que nunca se acumulen 7 días sin uso. Corre con la anon key, que no es
+# secreta (ya se distribuye en el navegador del admin) — se guarda como
+# secret solo por prolijidad, no por sensibilidad real.
+
+on:
+  schedule:
+    # Lunes y jueves a las 09:00 UTC (03:00 hora de México, CST/CDT).
+    - cron: "0 9 * * 1,4"
+  workflow_dispatch: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consulta trivial a Supabase
+        run: |
+          http_code=$(curl -s -o /dev/null -w "%{http_code}" \
+            "${SUPABASE_URL}/rest/v1/certificaciones?select=id_cert&limit=1" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}")
+          echo "HTTP status: $http_code"
+          # 200 (con RLS abierto) o 401/403 (bloqueado por RLS) son ambos
+          # prueba de que el proyecto respondió — solo falla si no hay
+          # respuesta en absoluto o es un 5xx real.
+          if [ "$http_code" -ge 500 ]; then
+            echo "El proyecto de Supabase no respondió correctamente."
+            exit 1
+          fi
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
