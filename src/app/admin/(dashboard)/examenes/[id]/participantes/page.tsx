@@ -114,7 +114,7 @@ export default async function ParticipantesPage({
               {participantes.map((p) => {
                 const sesiones = p.exam_sesiones ?? [];
                 const ultimaSesion = sesiones[0];
-                const puedeEliminar = sesiones.length === 0;
+                const puedeEliminar = sesiones.every((s) => !s.iniciado_en);
 
                 return (
                   <tr key={p.id_participante}>
@@ -236,20 +236,17 @@ export default async function ParticipantesPage({
                           Editar
                         </Link>
                         {puedeEliminar && (
-                          <form
+                          <AccionBoton
                             action={eliminarParticipante.bind(
                               null,
                               p.id_participante,
                               examId
                             )}
-                          >
-                            <button
-                              type="submit"
-                              className="font-medium text-red-600 hover:underline"
-                            >
-                              Eliminar
-                            </button>
-                          </form>
+                            label="Eliminar"
+                            pendingLabel="Eliminando…"
+                            className="font-medium text-red-600 hover:underline"
+                            confirmMessage={`¿Eliminar a "${p.nombre}"? Si tenía credenciales generadas, se borran también (dejan de funcionar).`}
+                          />
                         )}
                       </div>
                     </td>

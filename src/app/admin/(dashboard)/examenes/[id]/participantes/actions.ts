@@ -356,29 +356,60 @@ export async function crearNuevoIntento(
       };
 }
 
-export async function eliminarParticipante(id_participante: number, parentExam: number) {
+/**
+ * Elimina un participante — para corregir un alta con datos equivocados
+ * (correo mal escrito, nombre incorrecto, etc.). Se bloquea SOLO si algún
+ * intento suyo ya se inició de verdad (iniciado_en no nulo) — ahí sí hay
+ * historial real que no se puede perder, igual que GIAO v8. Si sus
+ * sesiones existen pero nunca se iniciaron (típico: credenciales
+ * autogeneradas para datos que resultaron incorrectos), se borran junto
+ * con el participante — si no, esas credenciales viejas seguirían
+ * funcionando para entrar al examen aunque el participante ya no exista.
+ */
+export async function eliminarParticipante(
+  id_participante: number,
+  parentExam: number,
+  _prevState: AccionState,
+  _formData: FormData
+): Promise<AccionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
 
-  // Defensa en profundidad: la UI ya oculta el botón si hay sesiones, pero
-  // no confiamos solo en eso — igual que GIAO v8 (no se puede perder el
-  // historial de alguien que ya presentó).
-  const { count } = await supabase
+  const { data: sesiones } = await supabase
     .from("exam_sesiones")
-    .select("id_sesion", { count: "exact", head: true })
+    .select("id_sesion, iniciado_en")
     .eq("parent_part", id_participante);
 
-  if (count && count > 0) {
-    console.error(
-      `[eliminarParticipante] Bloqueado: el participante ${id_participante} ya tiene ${count} sesión(es).`
-    );
-    return;
+  const yaPresento = (sesiones ?? []).some((s) => s.iniciado_en !== null);
+
+  if (yaPresento) {
+    return {
+      success: false,
+      message: "No se puede eliminar: ya presentó (o está presentando) el examen.",
+    };
   }
 
-  await supabase.from("participantes").delete().eq("id_participante", id_participante);
+  if (sesiones && sesiones.length > 0) {
+    await supabase
+      .from("exam_sesiones")
+      .delete()
+      .in("id_sesion", sesiones.map((s) => s.id_sesion));
+  }
+
+  const { error } = await supabase
+    .from("participantes")
+    .delete()
+    .eq("id_participante", id_participante);
 
   revalidatePath(`/admin/examenes/${parentExam}/participantes`);
+
+  if (error) {
+    console.error("[eliminarParticipante]", error);
+    return { success: false, message: "No se pudo eliminar el participante." };
+  }
+
+  return { success: true, message: "Participante eliminado." };
 }
 
 /**

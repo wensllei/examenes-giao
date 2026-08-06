@@ -10,17 +10,27 @@ export function AccionBoton({
   label,
   pendingLabel = "…",
   className = "font-medium text-[#0d1b42] hover:underline",
+  confirmMessage,
 }: {
   action: (prevState: AccionState, formData: FormData) => Promise<AccionState>;
   label: string;
   pendingLabel?: string;
   className?: string;
+  /** Si viene, pide confirmación (window.confirm) antes de enviar. */
+  confirmMessage?: string;
 }) {
   const [state, formAction, isPending] = useActionState(action, initial);
 
   return (
     <span className="inline-flex flex-col items-start">
-      <form action={formAction}>
+      <form
+        action={formAction}
+        onSubmit={(e) => {
+          if (confirmMessage && !window.confirm(confirmMessage)) {
+            e.preventDefault();
+          }
+        }}
+      >
         <button type="submit" disabled={isPending} className={className}>
           {isPending ? pendingLabel : label}
         </button>
