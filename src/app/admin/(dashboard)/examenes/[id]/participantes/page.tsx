@@ -7,7 +7,9 @@ import {
   reenviarCredenciales,
   crearNuevoIntento,
   eliminarParticipante,
+  notificarTodosPendientes,
 } from "./actions";
+import { AccionBoton } from "./accion-boton";
 
 const ESTADO_PAGO_LABELS: Record<string, string> = {
   pagado: "Pagado",
@@ -48,6 +50,11 @@ export default async function ParticipantesPage({
     .order("created_at", { ascending: false })
     .order("created_at", { ascending: false, foreignTable: "exam_sesiones" });
 
+  const pendientesDeNotificar = (participantes ?? []).filter((p) => {
+    const ultima = p.exam_sesiones?.[0];
+    return ultima && !ultima.email_enviado;
+  }).length;
+
   return (
     <div>
       <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
@@ -63,6 +70,14 @@ export default async function ParticipantesPage({
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {pendientesDeNotificar > 0 && (
+            <AccionBoton
+              action={notificarTodosPendientes.bind(null, examId)}
+              label={`Notificar a todos (${pendientesDeNotificar})`}
+              pendingLabel="Notificando…"
+              className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800 transition hover:bg-amber-100"
+            />
+          )}
           <Link
             href={`/admin/examenes/${examId}/participantes/importar`}
             className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
@@ -131,14 +146,12 @@ export default async function ParticipantesPage({
                     </td>
                     <td className="px-4 py-3">
                       {!ultimaSesion ? (
-                        <form action={generarCredenciales.bind(null, p.id_participante)}>
-                          <button
-                            type="submit"
-                            className="text-xs font-medium text-[#0d1b42] hover:underline"
-                          >
-                            Generar credenciales
-                          </button>
-                        </form>
+                        <AccionBoton
+                          action={generarCredenciales.bind(null, p.id_participante)}
+                          label="Generar credenciales"
+                          pendingLabel="Generando…"
+                          className="text-xs font-medium text-[#0d1b42] hover:underline"
+                        />
                       ) : (
                         <div className="text-xs">
                           <div className="text-slate-600">
@@ -194,32 +207,22 @@ export default async function ParticipantesPage({
                                 ? "✓ correo enviado"
                                 : "correo no enviado"}
                             </span>
-                            <form
+                            <AccionBoton
                               action={reenviarCredenciales.bind(
                                 null,
                                 ultimaSesion.id_sesion
                               )}
-                            >
-                              <button
-                                type="submit"
-                                className="font-medium text-[#0d1b42] hover:underline"
-                              >
-                                Reenviar
-                              </button>
-                            </form>
-                            <form
+                              label="Reenviar"
+                              pendingLabel="Enviando…"
+                            />
+                            <AccionBoton
                               action={crearNuevoIntento.bind(
                                 null,
                                 p.id_participante
                               )}
-                            >
-                              <button
-                                type="submit"
-                                className="font-medium text-[#0d1b42] hover:underline"
-                              >
-                                Nuevo intento
-                              </button>
-                            </form>
+                              label="Nuevo intento"
+                              pendingLabel="Creando…"
+                            />
                           </div>
                         </div>
                       )}

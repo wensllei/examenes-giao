@@ -44,6 +44,8 @@ export async function importarParticipantes(
     return { error: "Examen inválido.", result: null };
   }
 
+  const notificar = formData.get("notificar") === "on";
+
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
     return { error: "Selecciona un archivo de Excel (.xlsx).", result: null };
@@ -114,10 +116,10 @@ export async function importarParticipantes(
       };
     }
 
-    // Genera credenciales y envía el correo a cada uno — el punto de
-    // importar 50 personas es no tener que darle "Generar credenciales"
-    // uno por uno. Se hace secuencial (no en paralelo) para no saturar el
-    // SMTP de un solo golpe.
+    // Genera credenciales para cada uno (siempre) y, si "notificar" viene
+    // marcado, manda el correo también — el punto de importar 50 personas
+    // es no tener que darle "Generar credenciales" uno por uno. Secuencial
+    // (no en paralelo) para no saturar el SMTP de un solo golpe.
     for (const p of creados ?? []) {
       try {
         const { sesion } = await crearSesionSiNecesario(supabase, {
@@ -126,13 +128,15 @@ export async function importarParticipantes(
           email: p.email,
           tipo_estudiante: "S",
         });
-        await enviarCredencialesSiAplica(supabase, {
-          idSesion: sesion.id_sesion,
-          parentExam,
-          email: p.email,
-          nombre: p.nombre,
-          password: sesion.password_exam,
-        });
+        if (notificar) {
+          await enviarCredencialesSiAplica(supabase, {
+            idSesion: sesion.id_sesion,
+            parentExam,
+            email: p.email,
+            nombre: p.nombre,
+            password: sesion.password_exam,
+          });
+        }
       } catch (err) {
         console.error("[importarParticipantes] credenciales", p.email, err);
       }

@@ -71,6 +71,8 @@ export async function crearSesionSiNecesario(
  * visibles en la UI del admin como respaldo. Compartido entre alta
  * individual, edición (confirmar pago) e importación masiva.
  */
+export type ResultadoEnvio = { ok: boolean; error?: string };
+
 export async function enviarCredencialesSiAplica(
   supabase: SupabaseClient<Database>,
   params: {
@@ -80,14 +82,14 @@ export async function enviarCredencialesSiAplica(
     nombre: string;
     password: string;
   }
-) {
+): Promise<ResultadoEnvio> {
   const { data: examen } = await supabase
     .from("examenes")
     .select("titulo, fecha_inicio, fecha_fin, certificaciones(nombre)")
     .eq("id_exam", params.parentExam)
     .single();
 
-  if (!examen) return;
+  if (!examen) return { ok: false, error: "No se encontró el examen." };
 
   try {
     await enviarCredencialesExamen({
@@ -105,7 +107,13 @@ export async function enviarCredencialesSiAplica(
       .from("exam_sesiones")
       .update({ email_enviado: true })
       .eq("id_sesion", params.idSesion);
+
+    return { ok: true };
   } catch (err) {
     console.error("[enviarCredencialesSiAplica]", err);
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Error desconocido al enviar el correo.",
+    };
   }
 }

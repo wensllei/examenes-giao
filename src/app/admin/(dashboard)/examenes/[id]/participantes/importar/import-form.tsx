@@ -41,6 +41,23 @@ export function ImportForm({ examId }: { examId: number }) {
           </p>
         </div>
 
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            name="notificar"
+            defaultChecked
+            className="mt-0.5 h-4 w-4 rounded border-slate-300"
+          />
+          <span>
+            Notificar por correo a todos al importar
+            <br />
+            <span className="text-xs text-slate-400">
+              Desmárcalo si prefieres revisar la lista antes de avisarles —
+              podrás notificarlos después con &quot;Notificar a todos&quot;.
+            </span>
+          </span>
+        </label>
+
         {state.error && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
             {state.error}

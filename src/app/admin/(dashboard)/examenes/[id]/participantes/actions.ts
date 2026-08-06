@@ -12,6 +12,12 @@ import {
 
 export type ParticipanteFormState = { error: string | null };
 
+/** Resultado de una acción puntual (generar/reenviar/nuevo intento) — para
+ * mostrar feedback real en la UI en vez de que el botón no parezca hacer
+ * nada. */
+export type AccionState = { success: boolean; message: string | null };
+const accionInicial: AccionState = { success: true, message: null };
+
 const TIPOS_ESTUDIANTE = ["R", "S"] as const;
 const FORMAS_PAGO = ["transferencia", "cortesia"] as const;
 const ESTADOS_PAGO = ["pendiente", "pagado", "cortesia", "fallido"] as const;
@@ -87,6 +93,12 @@ export async function createParticipante(
   const parsed = parseParticipanteInput(formData, parentExam);
   if ("error" in parsed) return { error: parsed.error };
 
+  // Checkbox del form: "notificar" — si viene desmarcado, se generan las
+  // credenciales igual (para que ya existan cuando se decida notificar
+  // después, individual o por el botón de "Notificar a todos"), pero NO se
+  // manda el correo automático al crear.
+  const notificar = formData.get("notificar") === "on";
+
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("participantes")
@@ -101,9 +113,8 @@ export async function createParticipante(
 
   // Generar credenciales al crear es automático para cualquiera que ya
   // esté pagado o sea cortesía — en fase 1 se asume que a estas alturas ya
-  // cobraste fuera del sistema, así que no debería hacer falta un clic
-  // extra. Si queda "pendiente" o "fallido" (ej. transferencia sin
-  // confirmar), no se generan credenciales todavía.
+  // cobraste fuera del sistema. Si queda "pendiente" o "fallido" (ej.
+  // transferencia sin confirmar), no se generan credenciales todavía.
   if (parsed.stat_pag === "pagado" || parsed.stat_pag === "cortesia") {
     try {
       const { sesion } = await crearSesionSiNecesario(supabase, {
@@ -112,13 +123,16 @@ export async function createParticipante(
         email: parsed.email,
         tipo_estudiante: parsed.tipo_estudiante,
       });
-      await enviarCredencialesSiAplica(supabase, {
-        idSesion: sesion.id_sesion,
-        parentExam: parsed.parent_exam,
-        email: parsed.email,
-        nombre: parsed.nombre,
-        password: sesion.password_exam,
-      });
+
+      if (notificar) {
+        await enviarCredencialesSiAplica(supabase, {
+          idSesion: sesion.id_sesion,
+          parentExam: parsed.parent_exam,
+          email: parsed.email,
+          nombre: parsed.nombre,
+          password: sesion.password_exam,
+        });
+      }
     } catch (err) {
       console.error("[createParticipante] crearSesionSiNecesario", err);
     }
@@ -192,7 +206,11 @@ export async function updateParticipante(
 }
 
 /** Genera credenciales solo si el participante todavía no tiene ninguna sesión. */
-export async function generarCredenciales(id_participante: number) {
+export async function generarCredenciales(
+  id_participante: number,
+  _prevState: AccionState,
+  _formData: FormData
+): Promise<AccionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
@@ -202,7 +220,9 @@ export async function generarCredenciales(id_participante: number) {
     .eq("id_participante", id_participante)
     .single();
 
-  if (!participante) return;
+  if (!participante) {
+    return { success: false, message: "No se encontró el participante." };
+  }
 
   const { sesion } = await crearSesionSiNecesario(supabase, {
     parent_exam: participante.parent_exam,
@@ -211,7 +231,7 @@ export async function generarCredenciales(id_participante: number) {
     tipo_estudiante: participante.tipo_estudiante,
   });
 
-  await enviarCredencialesSiAplica(supabase, {
+  const resultado = await enviarCredencialesSiAplica(supabase, {
     idSesion: sesion.id_sesion,
     parentExam: participante.parent_exam,
     email: participante.email,
@@ -220,13 +240,24 @@ export async function generarCredenciales(id_participante: number) {
   });
 
   revalidatePath(`/admin/examenes/${participante.parent_exam}/participantes`);
+
+  return resultado.ok
+    ? { success: true, message: "Credenciales generadas y correo enviado." }
+    : {
+        success: false,
+        message: `Credenciales generadas, pero el correo no se pudo enviar: ${resultado.error ?? "error desconocido"}.`,
+      };
 }
 
 /**
  * Reenvía el correo con la contraseña de la sesión más reciente (sin crear
  * una nueva) — para cuando ya tiene credenciales pero no le llegó el correo.
  */
-export async function reenviarCredenciales(id_sesion: number) {
+export async function reenviarCredenciales(
+  id_sesion: number,
+  _prevState: AccionState,
+  _formData: FormData
+): Promise<AccionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
@@ -236,9 +267,11 @@ export async function reenviarCredenciales(id_sesion: number) {
     .eq("id_sesion", id_sesion)
     .single();
 
-  if (!sesion || !sesion.participantes) return;
+  if (!sesion || !sesion.participantes) {
+    return { success: false, message: "No se encontró la sesión." };
+  }
 
-  await enviarCredencialesSiAplica(supabase, {
+  const resultado = await enviarCredencialesSiAplica(supabase, {
     idSesion: sesion.id_sesion,
     parentExam: sesion.parent_exam,
     email: sesion.email_cli,
@@ -247,6 +280,10 @@ export async function reenviarCredenciales(id_sesion: number) {
   });
 
   revalidatePath(`/admin/examenes/${sesion.parent_exam}/participantes`);
+
+  return resultado.ok
+    ? { success: true, message: "Correo reenviado correctamente." }
+    : { success: false, message: `No se pudo enviar el correo: ${resultado.error ?? "error desconocido"}.` };
 }
 
 /**
@@ -257,7 +294,11 @@ export async function reenviarCredenciales(id_sesion: number) {
  * Mantiene la MISMA contraseña de su primer intento (no genera una nueva) —
  * así el participante no tiene que aprender credenciales distintas cada vez.
  */
-export async function crearNuevoIntento(id_participante: number) {
+export async function crearNuevoIntento(
+  id_participante: number,
+  _prevState: AccionState,
+  _formData: FormData
+): Promise<AccionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
@@ -267,7 +308,9 @@ export async function crearNuevoIntento(id_participante: number) {
     .eq("id_participante", id_participante)
     .single();
 
-  if (!participante) return;
+  if (!participante) {
+    return { success: false, message: "No se encontró el participante." };
+  }
 
   const { data: primeraSesion } = await supabase
     .from("exam_sesiones")
@@ -292,10 +335,10 @@ export async function crearNuevoIntento(id_participante: number) {
 
   if (error || !sesion) {
     console.error("[crearNuevoIntento]", error);
-    return;
+    return { success: false, message: "No se pudo crear el nuevo intento." };
   }
 
-  await enviarCredencialesSiAplica(supabase, {
+  const resultado = await enviarCredencialesSiAplica(supabase, {
     idSesion: sesion.id_sesion,
     parentExam: participante.parent_exam,
     email: participante.email,
@@ -304,6 +347,13 @@ export async function crearNuevoIntento(id_participante: number) {
   });
 
   revalidatePath(`/admin/examenes/${participante.parent_exam}/participantes`);
+
+  return resultado.ok
+    ? { success: true, message: "Nuevo intento creado y correo enviado." }
+    : {
+        success: false,
+        message: `Nuevo intento creado, pero el correo no se pudo enviar: ${resultado.error ?? "error desconocido"}.`,
+      };
 }
 
 export async function eliminarParticipante(id_participante: number, parentExam: number) {
@@ -329,4 +379,54 @@ export async function eliminarParticipante(id_participante: number, parentExam: 
   await supabase.from("participantes").delete().eq("id_participante", id_participante);
 
   revalidatePath(`/admin/examenes/${parentExam}/participantes`);
+}
+
+/**
+ * Notifica (o re-notifica) a TODOS los participantes de este examen que
+ * tengan sesión pero email_enviado=false — para no tener que darle
+ * "Reenviar" uno por uno cuando se decide notificar más tarde.
+ */
+export async function notificarTodosPendientes(
+  examId: number,
+  _prevState: AccionState,
+  _formData: FormData
+): Promise<AccionState> {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+  const { data: sesiones } = await supabase
+    .from("exam_sesiones")
+    .select("id_sesion, email_cli, password_exam, participantes(nombre)")
+    .eq("parent_exam", examId)
+    .eq("email_enviado", false);
+
+  if (!sesiones || sesiones.length === 0) {
+    return { success: true, message: "No había nadie pendiente de notificar." };
+  }
+
+  let enviados = 0;
+  let fallidos = 0;
+
+  for (const s of sesiones) {
+    if (!s.participantes) continue;
+    const resultado = await enviarCredencialesSiAplica(supabase, {
+      idSesion: s.id_sesion,
+      parentExam: examId,
+      email: s.email_cli,
+      nombre: s.participantes.nombre,
+      password: s.password_exam,
+    });
+    if (resultado.ok) enviados++;
+    else fallidos++;
+  }
+
+  revalidatePath(`/admin/examenes/${examId}/participantes`);
+
+  return {
+    success: fallidos === 0,
+    message:
+      fallidos === 0
+        ? `Se notificó a ${enviados} participante${enviados === 1 ? "" : "s"}.`
+        : `Se notificó a ${enviados}, pero ${fallidos} falló${fallidos === 1 ? "" : "aron"}.`,
+  };
 }

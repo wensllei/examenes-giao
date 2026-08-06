@@ -112,9 +112,6 @@ export function ParticipanteForm({
             <option value="transferencia">Transferencia</option>
             <option value="cortesia">Cortesía</option>
           </select>
-          <p className="text-xs text-slate-400">
-            Cortesía genera credenciales automáticamente al crear.
-          </p>
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="stat_pag" className="text-sm font-medium text-slate-700">
@@ -133,6 +130,25 @@ export function ParticipanteForm({
           </select>
         </div>
       </div>
+
+      {!isEdit && (
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            name="notificar"
+            defaultChecked
+            className="mt-0.5 h-4 w-4 rounded border-slate-300"
+          />
+          <span>
+            Notificar por correo al crear (si queda Pagado o Cortesía)
+            <br />
+            <span className="text-xs text-slate-400">
+              Desmárcalo si quieres cargarlo ahora y notificarle después,
+              individual o desde &quot;Notificar a todos&quot;.
+            </span>
+          </span>
+        </label>
+      )}
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="fecha_pago" className="text-sm font-medium text-slate-700">
