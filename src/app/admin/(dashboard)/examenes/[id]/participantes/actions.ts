@@ -140,9 +140,12 @@ export async function createParticipante(
     return { error: "No se pudo crear el participante." };
   }
 
-  // Las cortesías generan credenciales y envían el correo automáticamente,
-  // igual que en GIAO v8.
-  if (parsed.forma_pago === "cortesia") {
+  // Generar credenciales al crear es automático para cualquiera que ya
+  // esté pagado o sea cortesía — en fase 1 se asume que a estas alturas ya
+  // cobraste fuera del sistema, así que no debería hacer falta un clic
+  // extra. Si queda "pendiente" o "fallido" (ej. transferencia sin
+  // confirmar), no se generan credenciales todavía.
+  if (parsed.stat_pag === "pagado" || parsed.stat_pag === "cortesia") {
     try {
       const { sesion } = await crearSesionSiNecesario(supabase, {
         parent_exam: parsed.parent_exam,
@@ -188,6 +191,37 @@ export async function updateParticipante(
     .from("participantes")
     .update(actualizables)
     .eq("id_participante", id_participante);
+
+  // Si al editar el pago queda "pagado"/"cortesía" y todavía no tiene
+  // ninguna sesión, se generan credenciales ahora — ej. cuando se confirma
+  // una transferencia que antes estaba "pendiente" (igual que GIAO v8:
+  // confirmar pago dispara el envío de credenciales).
+  if (!error && (parsed.stat_pag === "pagado" || parsed.stat_pag === "cortesia")) {
+    const { count } = await supabase
+      .from("exam_sesiones")
+      .select("id_sesion", { count: "exact", head: true })
+      .eq("parent_part", id_participante);
+
+    if (!count) {
+      try {
+        const { sesion } = await crearSesionSiNecesario(supabase, {
+          parent_exam: parentExam,
+          parent_part: id_participante,
+          email: parsed.email,
+          tipo_estudiante: parsed.tipo_estudiante,
+        });
+        await enviarCredencialesSiAplica(supabase, {
+          idSesion: sesion.id_sesion,
+          parentExam,
+          email: parsed.email,
+          nombre: parsed.nombre,
+          password: sesion.password_exam,
+        });
+      } catch (err) {
+        console.error("[updateParticipante] crearSesionSiNecesario", err);
+      }
+    }
+  }
 
   if (error) {
     console.error("[updateParticipante]", error);

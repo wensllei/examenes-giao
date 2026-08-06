@@ -468,6 +468,16 @@ calificar a alguien que nunca presentó. Corregido:
 - **Aprovechado el mismo panel:** el usuario subió `Minimum password length` de `6` a
   `8` (gratis, sin restricción de plan) — mejora menor pero sin costo.
 
+## 15. Email: FUNCIONANDO (2026-08-06)
+
+El hosting (o el paso del tiempo con la causa ya resuelta) liberó el bloqueo del
+dominio. `node --env-file=.env.local scripts/test-smtp.mjs wensllei@gmail.com`
+llegó **directo a la bandeja de entrada** de Gmail (no spam) — buena señal de
+reputación del dominio/SPF/DKIM/DMARC. **El envío real de correos de la app
+(credenciales y notificación de aprobación) ya no está bloqueado.** Pendiente:
+probar el flujo real dentro de la app (no solo el script de prueba) — generar
+credenciales a un participante real y confirmar que llega con el diseño de marca.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
