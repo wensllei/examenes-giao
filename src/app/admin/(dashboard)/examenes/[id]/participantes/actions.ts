@@ -4,8 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { crearSesionSiNecesario, generarPassword } from "@/lib/exam/credenciales";
-import { enviarCredencialesExamen } from "@/lib/email/enviar-credenciales";
+import {
+  crearSesionSiNecesario,
+  generarPassword,
+  enviarCredencialesSiAplica,
+} from "@/lib/exam/credenciales";
 
 export type ParticipanteFormState = { error: string | null };
 
@@ -68,50 +71,6 @@ function parseParticipanteInput(
     fecha_pago: fecha_pago || null,
     notas: notas || null,
   };
-}
-
-/**
- * Envía el correo de credenciales para una sesión ya creada y marca
- * email_enviado. No lanza si falla el envío — las credenciales ya quedan
- * visibles en la UI del admin como respaldo.
- */
-async function enviarCredencialesSiAplica(
-  supabase: ReturnType<typeof createAdminClient>,
-  params: {
-    idSesion: number;
-    parentExam: number;
-    email: string;
-    nombre: string;
-    password: string;
-  }
-) {
-  const { data: examen } = await supabase
-    .from("examenes")
-    .select("titulo, fecha_inicio, fecha_fin, certificaciones(nombre)")
-    .eq("id_exam", params.parentExam)
-    .single();
-
-  if (!examen) return;
-
-  try {
-    await enviarCredencialesExamen({
-      to: params.email,
-      nombre: params.nombre,
-      tituloExamen: examen.titulo,
-      certNombre: examen.certificaciones?.nombre ?? null,
-      fechaInicio: examen.fecha_inicio,
-      fechaFin: examen.fecha_fin,
-      idExam: params.parentExam,
-      password: params.password,
-    });
-
-    await supabase
-      .from("exam_sesiones")
-      .update({ email_enviado: true })
-      .eq("id_sesion", params.idSesion);
-  } catch (err) {
-    console.error("[enviarCredencialesSiAplica]", err);
-  }
 }
 
 export async function createParticipante(

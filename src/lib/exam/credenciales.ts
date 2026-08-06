@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
+import { enviarCredencialesExamen } from "@/lib/email/enviar-credenciales";
 
 // Mismo alfabeto que GIAO v8: sin caracteres ambiguos (sin I, O, l, 0, 1).
 const ALFABETO =
@@ -56,4 +57,49 @@ export async function crearSesionSiNecesario(
   }
 
   return { sesion: nueva, creada: true };
+}
+
+/**
+ * Envía el correo de credenciales para una sesión ya creada y marca
+ * email_enviado. No lanza si falla el envío — las credenciales ya quedan
+ * visibles en la UI del admin como respaldo. Compartido entre alta
+ * individual, edición (confirmar pago) e importación masiva.
+ */
+export async function enviarCredencialesSiAplica(
+  supabase: SupabaseClient<Database>,
+  params: {
+    idSesion: number;
+    parentExam: number;
+    email: string;
+    nombre: string;
+    password: string;
+  }
+) {
+  const { data: examen } = await supabase
+    .from("examenes")
+    .select("titulo, fecha_inicio, fecha_fin, certificaciones(nombre)")
+    .eq("id_exam", params.parentExam)
+    .single();
+
+  if (!examen) return;
+
+  try {
+    await enviarCredencialesExamen({
+      to: params.email,
+      nombre: params.nombre,
+      tituloExamen: examen.titulo,
+      certNombre: examen.certificaciones?.nombre ?? null,
+      fechaInicio: examen.fecha_inicio,
+      fechaFin: examen.fecha_fin,
+      idExam: params.parentExam,
+      password: params.password,
+    });
+
+    await supabase
+      .from("exam_sesiones")
+      .update({ email_enviado: true })
+      .eq("id_sesion", params.idSesion);
+  } catch (err) {
+    console.error("[enviarCredencialesSiAplica]", err);
+  }
 }

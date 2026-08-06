@@ -4,6 +4,10 @@ import * as XLSX from "xlsx";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  crearSesionSiNecesario,
+  enviarCredencialesSiAplica,
+} from "@/lib/exam/credenciales";
 
 export type ImportState = {
   error: string | null;
@@ -97,7 +101,10 @@ export async function importarParticipantes(
 
   if (validos.length > 0) {
     const supabase = createAdminClient();
-    const { error } = await supabase.from("participantes").insert(validos);
+    const { data: creados, error } = await supabase
+      .from("participantes")
+      .insert(validos)
+      .select("id_participante, nombre, email");
 
     if (error) {
       console.error("[importarParticipantes] insert", error);
@@ -105,6 +112,30 @@ export async function importarParticipantes(
         error: "Los participantes pasaron la validación pero no se pudieron guardar.",
         result: null,
       };
+    }
+
+    // Genera credenciales y envía el correo a cada uno — el punto de
+    // importar 50 personas es no tener que darle "Generar credenciales"
+    // uno por uno. Se hace secuencial (no en paralelo) para no saturar el
+    // SMTP de un solo golpe.
+    for (const p of creados ?? []) {
+      try {
+        const { sesion } = await crearSesionSiNecesario(supabase, {
+          parent_exam: parentExam,
+          parent_part: p.id_participante,
+          email: p.email,
+          tipo_estudiante: "S",
+        });
+        await enviarCredencialesSiAplica(supabase, {
+          idSesion: sesion.id_sesion,
+          parentExam,
+          email: p.email,
+          nombre: p.nombre,
+          password: sesion.password_exam,
+        });
+      } catch (err) {
+        console.error("[importarParticipantes] credenciales", p.email, err);
+      }
     }
   }
 
