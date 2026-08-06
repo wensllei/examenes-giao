@@ -16,8 +16,14 @@ export function generarPassword(longitud = 10): string {
 
 /**
  * Crea una sesión de examen (credenciales) para un participante si no
- * existe ya una sin iniciar para ese email en ese examen — evita duplicados,
- * igual que `crearSesionSiNecesario()` en GIAO v8.
+ * existe ya una sin iniciar para ESE participante en ese examen — evita
+ * duplicados, igual que `crearSesionSiNecesario()` en GIAO v8.
+ *
+ * El filtro es por `parent_part` (no solo por email): dos participantes
+ * distintos pueden compartir el mismo correo en el mismo examen (ej. alta
+ * duplicada) y cada uno debe conservar su propia sesión — filtrar solo por
+ * email causaba que el segundo participante "heredara" silenciosamente la
+ * sesión del primero y se quedara sin credenciales propias.
  */
 export async function crearSesionSiNecesario(
   supabase: SupabaseClient<Database>,
@@ -32,7 +38,7 @@ export async function crearSesionSiNecesario(
     .from("exam_sesiones")
     .select("*")
     .eq("parent_exam", params.parent_exam)
-    .ilike("email_cli", params.email)
+    .eq("parent_part", params.parent_part)
     .is("iniciado_en", null)
     .order("created_at", { ascending: false })
     .limit(1)
