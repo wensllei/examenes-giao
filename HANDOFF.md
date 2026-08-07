@@ -478,6 +478,63 @@ reputación del dominio/SPF/DKIM/DMARC. **El envío real de correos de la app
 probar el flujo real dentro de la app (no solo el script de prueba) — generar
 credenciales a un participante real y confirmar que llega con el diseño de marca.
 
+## 16. Rediseño de certificados: formato real INACIEP (2026-08-06)
+
+El usuario compartió el formato real de folio usado por INACIEP (y una hoja de
+cálculo con datos reales de `detalle_user_titulacion` de GIAO) — muy distinto del
+formato genérico `PREFIJO-00001` que se había construido en la sección 10.
+
+- **Formato real:** `prefijo/tipo_estudiante-año/numero_serieSede`, con
+  `numero_serie` a 3 dígitos. Ej.: `FIOC/R-2021/001MX`. Tras recertificar:
+  `FIOC/R-2026/001MX-R2026` (año se actualiza, se agrega sufijo `-R{año}`).
+- **Esquema rediseñado a propuesta del usuario** — dos tablas en vez de una
+  (migración `0006_certificados_folio_y_eventos.sql`, **aplicada manualmente
+  por el usuario vía SQL Editor de Supabase** porque el MCP se desconectó a
+  media sesión y no volvió a conectar en lo que quedaba de la sesión):
+  - `certificados` = folio maestro, UNO por participante+certificación
+    (`unique(parent_cert, parent_participante)`). `numero_serie` no cambia
+    nunca una vez asignado — es el correlativo por certificación
+    (`serie_inicial` si es el primero, si no `max+1`, igual que antes).
+  - `certificado_eventos` = cronología, una fila por cada emisión o
+    recertificación (`tipo_evento`: `certificacion` | `recertificacion`).
+    **`numero_serie` NO vive en esta tabla ni es su llave** — solo referencia
+    a `certificados` por FK (`parent_certificado`) — así lo pidió el usuario
+    explícitamente para poder repetir eventos sin chocar con una PK.
+  - El año y el sufijo `-R{año}` del folio se calculan del evento MÁS
+    RECIENTE de `certificado_eventos`, no de la tabla maestra.
+  - Campos confirmados con el usuario: `condicion` (true=Activo,
+    false=Inactivo — **falta UI para poder desactivarlo manualmente,
+    solo existe la columna**), `tipo_estudiante` y `sede` (snapshot al
+    emitir, mismo criterio que `prefijo`).
+- **`lib/exam/certificados.ts` reescrito por completo:**
+  - `emitirCertificado()`: idempotente por sesión (no duplica evento si se
+    llama dos veces para el mismo intento — chequea si ya existe un evento
+    con ese `parent_sesion` antes de insertar uno nuevo). Detecta primera
+    emisión vs. recertificación según si el participante ya tiene folio
+    para esa certificación (sin importar la sesión).
+  - Nuevos helpers: `folioCertificado()`, `fechaVigenciaActual()` (antes
+    vivía en la columna `certificados.fecha_vigencia`, ahora hay que sacarla
+    del último evento), `cronologiaTexto()` (arma `"C2021, R2023"` a partir
+    de los eventos, para mostrar en el admin — no se guarda como texto,
+    se calcula), `obtenerCertificadoDeSesion()` (busca el certificado a
+    través de `certificado_eventos.parent_sesion`, ya que `certificados` ya
+    no tiene esa columna directamente).
+  - Todos los callers actualizados: `finalizar.ts` (`aprobarYNotificar`),
+    `resultados/actions.ts` (`marcarAprobado`), `resultados/[sesionId]/page.tsx`
+    (ahora también muestra la cronología si hay más de un evento, y
+    "(Inactivo)" si `condicion=false`).
+- **Tipos de `database.types.ts` escritos a mano** (no se pudo regenerar vía
+  MCP, seguía desconectado) — si se reconecta el MCP en el futuro, regenerar
+  con `mcp__supabase__generate_typescript_types` para confirmar que coincide
+  exactamente con lo que quedó en la DB real.
+- **Pendiente:** construir la UI para alternar `condicion` (activar/desactivar
+  un certificado manualmente) — la columna existe, el toggle no.
+- **Datos de prueba:** la tabla `certificados` vieja se **borró por completo**
+  (`drop table cascade`) al aplicar la migración — cualquier folio de prueba
+  anterior desapareció. Hay que volver a aprobar al participante de prueba
+  para generar un folio con el formato nuevo y confirmar que se ve bien en
+  Resultados y en el correo de notificación.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
