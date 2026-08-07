@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AccionBoton } from "@/components/accion-boton";
 import type { FilaCertificado } from "@/lib/exam/certificados";
+import { toggleCondicionCertificado } from "./actions";
 
 export type { FilaCertificado };
 
@@ -126,7 +128,7 @@ export function CertificadosTable({
             {filtradas.map((f) => {
               const vencido = estaVencido(f.vigencia);
               return (
-                <tr key={`${f.prefijo}-${f.numero_serie}`}>
+                <tr key={f.id_certificado}>
                   <td className="px-4 py-3 font-mono text-xs font-medium text-slate-900">
                     {f.folio}
                     {f.cronologia && (
@@ -145,15 +147,26 @@ export function CertificadosTable({
                   <td className="px-4 py-3 text-slate-600">{f.tipo_estudiante}</td>
                   <td className="px-4 py-3 text-slate-600">{f.sede}</td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    <AccionBoton
+                      action={toggleCondicionCertificado.bind(
+                        null,
+                        f.id_certificado,
+                        !f.condicion
+                      )}
+                      label={f.condicion ? "Activo" : "Inactivo"}
+                      pendingLabel="…"
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition hover:opacity-75 ${
                         f.condicion
                           ? "bg-emerald-50 text-emerald-700"
                           : "bg-red-50 text-red-700"
                       }`}
-                    >
-                      {f.condicion ? "Activo" : "Inactivo"}
-                    </span>
+                      confirmMessage={
+                        f.condicion
+                          ? `¿Desactivar el certificado de "${f.nombre}"? Se marcará como Inactivo (revocado).`
+                          : `¿Reactivar el certificado de "${f.nombre}"?`
+                      }
+                      silencioso
+                    />
                   </td>
                   <td className="px-4 py-3 text-slate-600">{formatFecha(f.emision)}</td>
                   <td className={`px-4 py-3 ${vencido ? "font-medium text-red-600" : "text-slate-600"}`}>

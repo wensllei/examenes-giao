@@ -203,6 +203,7 @@ export function cronologiaTexto({ eventos }: CertificadoConEventos): string {
 }
 
 export type FilaCertificado = {
+  id_certificado: number;
   nombre: string;
   email: string;
   prefijo: string;
@@ -250,6 +251,7 @@ export async function obtenerFilasCertificados(
     };
 
     return {
+      id_certificado: c.id_certificado,
       nombre: c.nombre,
       email: c.email,
       prefijo: c.prefijo,
