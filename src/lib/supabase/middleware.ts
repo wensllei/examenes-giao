@@ -37,6 +37,7 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isLoginPage = pathname === "/admin/login";
+  const isMfaPage = pathname === "/admin/mfa/verificar";
   const isAdminRoute = pathname.startsWith("/admin");
 
   if (isAdminRoute && !isLoginPage && !user) {
@@ -49,6 +50,19 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/admin";
     return NextResponse.redirect(url);
+  }
+
+  // 2FA (TOTP): si el admin ya activó un factor verificado, su sesión debe
+  // llegar a aal2 antes de tocar cualquier ruta protegida. Sin esto, alguien
+  // con la contraseña filtrada podría entrar completo sin el código de
+  // Google Authenticator con solo pasar por alto la pantalla de verificar.
+  if (user && isAdminRoute && !isLoginPage && !isMfaPage) {
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin/mfa/verificar";
+      return NextResponse.redirect(url);
+    }
   }
 
   return supabaseResponse;

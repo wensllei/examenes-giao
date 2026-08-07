@@ -2,8 +2,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Verifica que haya una sesión de admin activa antes de permitir una
- * operación privilegiada (create/update/delete vía service_role).
+ * Verifica que haya una sesión de admin activa (y, si tiene 2FA activado,
+ * que ya haya pasado el código de Google Authenticator) antes de permitir
+ * una operación privilegiada (create/update/delete vía service_role).
  *
  * El middleware ya protege /admin/*, pero las Server Actions no siempre
  * pasan por el middleware de la misma request (ej. llamadas desde un
@@ -18,6 +19,11 @@ export async function requireAdmin() {
 
   if (!user) {
     redirect("/admin/login");
+  }
+
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+    redirect("/admin/mfa/verificar");
   }
 
   return user;

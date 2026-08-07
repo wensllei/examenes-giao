@@ -371,3 +371,43 @@ export async function regenerarTokenPrueba(
 
   return { success: true, message: "Token regenerado." };
 }
+
+/**
+ * Elimina un examen — bloqueado si algún participante ya inició (o
+ * completó) un intento de verdad. Las FK en cascada borrarían
+ * participantes/sesiones/respuestas reales sin este check, igual criterio
+ * que ya usamos para eliminar un participante individual.
+ */
+export async function eliminarExamen(
+  id_exam: number,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+
+  const { count: iniciadas } = await supabase
+    .from("exam_sesiones")
+    .select("id_sesion", { count: "exact", head: true })
+    .eq("parent_exam", id_exam)
+    .not("iniciado_en", "is", null);
+
+  if ((iniciadas ?? 0) > 0) {
+    return {
+      success: false,
+      message: `No se puede eliminar: ${iniciadas} participante(s) ya presentaron (o están presentando) este examen.`,
+    };
+  }
+
+  const { error } = await supabase.from("examenes").delete().eq("id_exam", id_exam);
+
+  revalidatePath("/admin/examenes");
+
+  if (error) {
+    console.error("[eliminarExamen]", error);
+    return { success: false, message: "No se pudo eliminar el examen." };
+  }
+
+  return { success: true, message: "Examen eliminado." };
+}

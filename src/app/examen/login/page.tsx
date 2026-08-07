@@ -23,12 +23,19 @@ export default async function ExamenLoginPage({
   const supabase = createAdminClient();
 
   if (!exam) {
-    const { data: examenes } = await supabase
+    const { data: examenesData } = await supabase
       .from("examenes")
-      .select("id_exam, titulo, certificaciones(nombre)")
+      .select("id_exam, titulo, fecha_fin, certificaciones(nombre)")
       .eq("activo", true)
       .eq("modo_prueba", false)
       .order("fecha_inicio", { ascending: true });
+
+    // No listar exámenes cuya ventana ya cerró — verlos en la lista invita
+    // a entrar a algo que de todos modos va a rechazar.
+    const ahoraLista = new Date();
+    const examenes = (examenesData ?? []).filter(
+      (e) => new Date(e.fecha_fin) >= ahoraLista
+    );
 
     return (
       <Shell>
@@ -65,7 +72,7 @@ export default async function ExamenLoginPage({
   const idExam = Number(exam);
   const { data: examen } = await supabase
     .from("examenes")
-    .select("id_exam, titulo, activo, modo_prueba, token_prueba")
+    .select("id_exam, titulo, activo, modo_prueba, token_prueba, fecha_fin")
     .eq("id_exam", idExam)
     .maybeSingle();
 
@@ -75,13 +82,20 @@ export default async function ExamenLoginPage({
     !!token_prueba &&
     examen.token_prueba === token_prueba;
 
-  const visible = !!examen && (examen.activo || tokenValido);
+  // El token de modo prueba se salta también el cierre de fecha — es
+  // justamente para poder probar el examen fuera de su ventana pública.
+  const ventanaVencida =
+    !!examen && !tokenValido && new Date() > new Date(examen.fecha_fin);
+
+  const visible = !!examen && (examen.activo || tokenValido) && !ventanaVencida;
 
   if (!visible) {
     return (
       <Shell>
         <p className="text-center text-sm text-slate-500">
-          Este examen no está disponible.
+          {ventanaVencida
+            ? "La ventana para presentar este examen ya cerró."
+            : "Este examen no está disponible."}
         </p>
       </Shell>
     );

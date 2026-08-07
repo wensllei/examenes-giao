@@ -4,8 +4,7 @@ import { useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/toast/toast-context";
-import { AccionBoton } from "@/components/accion-boton";
-import { marcarAprobado, marcarAprobadoMasivo } from "./actions";
+import { marcarAprobadoMasivo } from "./actions";
 
 type Fila = {
   id_sesion: number;
@@ -126,22 +125,6 @@ export function ResultadosTable({
                     >
                       Ver respuestas
                     </Link>
-                    {puedeCalificar ? (
-                      <AccionBoton
-                        action={marcarAprobado.bind(null, f.id_sesion, examId, false)}
-                        label="Desaprobar"
-                        pendingLabel="…"
-                        className="font-medium text-red-600 hover:underline"
-                        silencioso
-                      />
-                    ) : (
-                      <span
-                        className="text-slate-300"
-                        title="No presentó el examen todavía"
-                      >
-                        Desaprobar
-                      </span>
-                    )}
                   </div>
                 </td>
               </tr>

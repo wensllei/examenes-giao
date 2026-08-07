@@ -26,5 +26,13 @@ export async function login(
     return { error: "Correo o contraseña incorrectos." };
   }
 
+  // Si el admin tiene un factor de Google Authenticator verificado, la
+  // contraseña sola solo deja la sesión en aal1 — falta el código de 6
+  // dígitos para llegar a aal2 antes de entrar al panel.
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") {
+    redirect("/admin/mfa/verificar");
+  }
+
   redirect("/admin");
 }

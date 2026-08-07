@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { AccionBoton } from "@/components/accion-boton";
-import { toggleActivoExamen } from "./actions";
+import { toggleActivoExamen, eliminarExamen } from "./actions";
 
 function formatFecha(iso: string) {
   return new Date(iso).toLocaleString("es-MX", {
@@ -134,6 +134,14 @@ export default async function ExamenesPage() {
                       label={exam.activo ? "Desactivar" : "Activar"}
                       pendingLabel="…"
                       className="font-medium text-slate-500 hover:text-slate-700"
+                      silencioso
+                    />
+                    <AccionBoton
+                      action={eliminarExamen.bind(null, exam.id_exam)}
+                      label="Eliminar"
+                      pendingLabel="…"
+                      className="font-medium text-red-600 hover:underline"
+                      confirmMessage={`¿Eliminar el examen "${exam.titulo}"? Solo se puede si ningún participante lo ha presentado todavía.`}
                       silencioso
                     />
                   </div>

@@ -103,3 +103,44 @@ export async function toggleActivoPregunta(
     message: nuevoValor ? "Pregunta activada." : "Pregunta desactivada.",
   };
 }
+
+/**
+ * Elimina una pregunta — bloqueado si algún participante ya la respondió de
+ * verdad (exam_respuestas). La FK tiene "on delete cascade" ahí, así que sin
+ * este check se borraría silenciosamente una respuesta real ya presentada.
+ * Si solo está en el pool de un examen sin respuestas todavía (exam_items),
+ * sí se puede eliminar — se cae del pool sin más.
+ */
+export async function eliminarPregunta(
+  id_item: number,
+  parent_banco: number,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+
+  const { count: respuestas } = await supabase
+    .from("exam_respuestas")
+    .select("id_respuesta", { count: "exact", head: true })
+    .eq("parent_pregunta", id_item);
+
+  if ((respuestas ?? 0) > 0) {
+    return {
+      success: false,
+      message: "No se puede eliminar: ya hay respuestas reales registradas para esta pregunta.",
+    };
+  }
+
+  const { error } = await supabase.from("banco_items").delete().eq("id_item", id_item);
+
+  revalidatePath(`/admin/bancos/${parent_banco}`);
+
+  if (error) {
+    console.error("[eliminarPregunta]", error);
+    return { success: false, message: "No se pudo eliminar la pregunta." };
+  }
+
+  return { success: true, message: "Pregunta eliminada." };
+}

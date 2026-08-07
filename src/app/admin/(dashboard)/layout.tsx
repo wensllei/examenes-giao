@@ -30,6 +30,12 @@ export default async function DashboardLayout({
 
             <div className="flex items-center gap-4">
               <span className="text-sm text-slate-500">{user.email}</span>
+              <Link
+                href="/admin/seguridad"
+                className="text-sm font-medium text-slate-500 hover:text-slate-700"
+              >
+                Seguridad
+              </Link>
               <form action={logout}>
                 <button
                   type="submit"

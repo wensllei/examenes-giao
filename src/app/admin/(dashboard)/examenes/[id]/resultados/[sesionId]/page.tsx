@@ -8,11 +8,7 @@ import {
   folioCertificado,
   cronologiaTexto,
 } from "@/lib/exam/certificados";
-import {
-  calificarRespuesta,
-  marcarTodasCorrectas,
-  marcarAprobado,
-} from "../actions";
+import { calificarRespuesta, marcarTodasCorrectas } from "../actions";
 
 const TIPO_LABELS: Record<string, string> = {
   multiple: "Opción múltiple",
@@ -110,21 +106,12 @@ export default async function DetalleResultadoPage({
                 : "Pendiente"}
           </span>
           {sesion.iniciado_en ? (
-            <div className="flex flex-col items-end gap-1">
-              <AccionBoton
-                action={marcarAprobado.bind(null, idSesion, examId, false)}
-                label="Desaprobar"
-                pendingLabel="…"
-                className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
-                silencioso
-              />
-              {sesion.aprobado !== true && (
-                <p className="max-w-[180px] text-right text-[11px] text-slate-400">
-                  Para aprobar, selecciónalo en la lista de Resultados y revisa
-                  antes de confirmar.
-                </p>
-              )}
-            </div>
+            sesion.aprobado === null && (
+              <p className="max-w-45 text-right text-[11px] text-slate-400">
+                Para aprobar o desaprobar, selecciónalo en la lista de
+                Resultados.
+              </p>
+            )
           ) : (
             <p className="text-xs text-slate-400">
               No presentó el examen todavía.

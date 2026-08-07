@@ -27,8 +27,7 @@ export default function AdminHomePage() {
         Panel de administración
       </h1>
       <p className="mb-8 text-sm text-slate-500">
-        Próximamente: gestión completa de bancos de preguntas, exámenes y
-        participantes.
+        Gestión completa de bancos de preguntas, exámenes y participantes.
       </p>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

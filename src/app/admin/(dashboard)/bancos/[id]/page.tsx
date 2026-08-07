@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { AccionBoton } from "@/components/accion-boton";
-import { toggleActivoPregunta } from "./preguntas/actions";
+import { toggleActivoPregunta, eliminarPregunta } from "./preguntas/actions";
 
 const TIPO_LABELS: Record<string, string> = {
   multiple: "Opción múltiple",
@@ -153,6 +153,14 @@ export default async function BancoDetallePage({
                     label={p.activo ? "Desactivar" : "Activar"}
                     pendingLabel="…"
                     className="font-medium text-slate-500 hover:text-slate-700"
+                    silencioso
+                  />
+                  <AccionBoton
+                    action={eliminarPregunta.bind(null, p.id_item, bancoId)}
+                    label="Eliminar"
+                    pendingLabel="…"
+                    className="font-medium text-red-600 hover:underline"
+                    confirmMessage="¿Eliminar esta pregunta? Solo se puede si nadie la ha respondido todavía."
                     silencioso
                   />
                 </div>

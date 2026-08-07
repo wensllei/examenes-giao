@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { AccionBoton } from "@/components/accion-boton";
-import { toggleActivoCertificacion } from "./actions";
+import { toggleActivoCertificacion, eliminarCertificacion } from "./actions";
 
 export default async function CertificacionesPage() {
   await requireAdmin();
@@ -107,6 +107,14 @@ export default async function CertificacionesPage() {
                       >
                         Editar
                       </Link>
+                      <AccionBoton
+                        action={eliminarCertificacion.bind(null, cert.id_cert)}
+                        label="Eliminar"
+                        pendingLabel="…"
+                        className="text-xs font-medium text-red-600 hover:underline"
+                        confirmMessage={`¿Eliminar la certificación "${cert.nombre}"? Solo se puede si no tiene exámenes ni certificados asociados.`}
+                        silencioso
+                      />
                     </div>
                   </td>
                 </tr>

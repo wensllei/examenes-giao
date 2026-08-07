@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { AccionBoton } from "@/components/accion-boton";
-import { toggleActivoBanco } from "./actions";
+import { toggleActivoBanco, eliminarBanco } from "./actions";
 
 export default async function BancosPage() {
   await requireAdmin();
@@ -94,6 +94,14 @@ export default async function BancosPage() {
                       >
                         Editar
                       </Link>
+                      <AccionBoton
+                        action={eliminarBanco.bind(null, banco.id_banco)}
+                        label="Eliminar"
+                        pendingLabel="…"
+                        className="text-xs font-medium text-red-600 hover:underline"
+                        confirmMessage={`¿Eliminar el banco "${banco.nombre}" y sus preguntas? Solo se puede si ningún examen lo usa.`}
+                        silencioso
+                      />
                     </div>
                   </td>
                 </tr>

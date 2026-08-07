@@ -112,3 +112,45 @@ export async function toggleActivoBanco(
     message: nuevoValor ? "Banco activado." : "Banco desactivado.",
   };
 }
+
+/**
+ * Elimina un banco de preguntas (y sus preguntas, en cascada) — solo si
+ * ningún examen lo tiene asignado. La DB ya lo protege con "on delete
+ * restrict" desde examenes.parent_banco; acá lo validamos antes para un
+ * mensaje claro en vez de un error crudo de Postgres.
+ */
+export async function eliminarBanco(
+  id_banco: number,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+
+  const { count: examenes } = await supabase
+    .from("examenes")
+    .select("id_exam", { count: "exact", head: true })
+    .eq("parent_banco", id_banco);
+
+  if ((examenes ?? 0) > 0) {
+    return {
+      success: false,
+      message: `No se puede eliminar: ${examenes} examen(es) usan este banco.`,
+    };
+  }
+
+  const { error } = await supabase
+    .from("bancos_preguntas")
+    .delete()
+    .eq("id_banco", id_banco);
+
+  revalidatePath("/admin/bancos");
+
+  if (error) {
+    console.error("[eliminarBanco]", error);
+    return { success: false, message: "No se pudo eliminar el banco." };
+  }
+
+  return { success: true, message: "Banco eliminado." };
+}

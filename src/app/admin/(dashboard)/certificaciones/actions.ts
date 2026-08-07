@@ -131,3 +131,51 @@ export async function toggleActivoCertificacion(
     message: nuevoValor ? "Certificación activada." : "Certificación desactivada.",
   };
 }
+
+/**
+ * Elimina una certificación — solo si no tiene exámenes ni certificados
+ * emitidos bajo ella (la DB también lo protege con "on delete restrict",
+ * pero acá lo validamos antes para dar un mensaje claro en vez de un error
+ * de Postgres).
+ */
+export async function eliminarCertificacion(
+  id_cert: number,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+
+  const [{ count: examenes }, { count: certificados }] = await Promise.all([
+    supabase
+      .from("examenes")
+      .select("id_exam", { count: "exact", head: true })
+      .eq("parent_cert", id_cert),
+    supabase
+      .from("certificados")
+      .select("id_certificado", { count: "exact", head: true })
+      .eq("parent_cert", id_cert),
+  ]);
+
+  if ((examenes ?? 0) > 0 || (certificados ?? 0) > 0) {
+    return {
+      success: false,
+      message: `No se puede eliminar: tiene ${examenes ?? 0} examen(es) y ${certificados ?? 0} certificado(s) asociados.`,
+    };
+  }
+
+  const { error } = await supabase
+    .from("certificaciones")
+    .delete()
+    .eq("id_cert", id_cert);
+
+  revalidatePath("/admin/certificaciones");
+
+  if (error) {
+    console.error("[eliminarCertificacion]", error);
+    return { success: false, message: "No se pudo eliminar la certificación." };
+  }
+
+  return { success: true, message: "Certificación eliminada." };
+}
