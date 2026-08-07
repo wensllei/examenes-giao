@@ -535,6 +535,138 @@ formato genérico `PREFIJO-00001` que se había construido en la sección 10.
   para generar un folio con el formato nuevo y confirmar que se ve bien en
   Resultados y en el correo de notificación.
 
+## 17. Import histórico FIOC, toasts globales, banco/examen independiente, 2FA, Vercel y editor de texto (2026-08-07)
+
+Varias sesiones seguidas el mismo día, resumidas aquí porque nunca se fue
+documentando en el momento (quedó pendiente desde la sección 16).
+
+**Certificados — import histórico y terminado de la UI:**
+- Import real de los **339 certificados históricos de FIOC** desde el dump
+  `detalle_user_titulacion` de GIAO (migraciones `0007`-`0009`): folio maestro
+  con `nombre`/`email` directos en la fila (`parent_participante` y
+  `certificado_eventos.parent_sesion` ahora opcionales, para historial sin
+  cuenta ni examen en este sistema). La numeración de FIOC en este sistema
+  continúa desde el **340** en adelante.
+- Listado de certificados completo: global (`/admin/certificados`) y por
+  certificación (`/admin/certificaciones/[id]/certificados`, con el nombre de
+  la certificación ahora clickeable desde el listado) — folio, fecha de
+  emisión, vigencia, estado (Vigente/Vencido en rojo), export a Excel.
+- **Toggle de `condicion`** (pendiente desde la sección 16): ya se puede
+  activar/desactivar un certificado manualmente desde la insignia
+  Activo/Inactivo en ambos listados.
+- **Vista previa obligatoria antes de aprobar en lote**: seleccionar
+  participantes → `/resultados/revisar` (folio previsto, nombre, email, tipo,
+  proceso Nueva certificación/Recertificación) → exportar a Excel (para
+  diseño/imprenta) o confirmar. Se quitó la aprobación/desaprobación
+  individual — todo pasa por seleccionar + revisar + confirmar.
+- **Resultados agrupados por participante**: acordeón (una fila resumen por
+  persona, con todos sus intentos desplegables) en vez de una fila plana por
+  cada intento con el nombre repetido.
+
+**Banco de preguntas independiente de certificación (migración `0011`):**
+- `bancos_preguntas` **ya no tiene `parent_cert`** — un banco es solo nombre +
+  preguntas (crear una por una o importar Excel), sin certificación asociada.
+- `examenes.parent_banco` (nuevo, obligatorio): el banco de preguntas se elige
+  **explícitamente al crear el examen**, ya no se infiere por "bancos que
+  comparten la certificación del examen". `parent_cert` en `examenes` se
+  mantiene aparte — sigue siendo lo que define folio/prefijo del certificado.
+  Cambiar de banco al editar un examen limpia el pool anterior (`exam_items`)
+  y manda de vuelta a "Asignar preguntas".
+- No se puede crear un examen si el banco elegido no tiene preguntas activas.
+
+**Sistema de notificaciones (toast) global:**
+- `ToastProvider`/`Toaster` (esquina inferior derecha, verde/rojo), montado en
+  el layout raíz. `FormActionState` + hook `useFormToast` para conectar
+  create/update/import de Certificaciones, Bancos, Exámenes, Participantes y
+  Resultados — antes muchas de estas acciones hacían `redirect()` sin nunca
+  devolver el éxito al cliente, dando la sensación de que "no pasó nada".
+
+**Eliminar (con guardas para no perder datos reales):**
+- Certificaciones (bloqueado si tiene exámenes/certificados asociados),
+  bancos de preguntas (bloqueado si algún examen lo usa), preguntas
+  (bloqueado si ya hay respuestas reales), exámenes (bloqueado si algún
+  participante ya inició/completó un intento).
+
+**Validación de `fecha_fin` del examen:**
+- El bloqueo real ya existía en el server action que arranca el examen y en
+  `/examen/instrucciones`. El hueco real estaba en `/examen/login`: no
+  filtraba por fecha, así que un examen vencido seguía apareciendo en
+  "Exámenes disponibles" y su link directo mostraba el formulario de login.
+  Ya se corrigió (el modo prueba con token se sigue saltando la fecha, a
+  propósito).
+
+**2FA (Google Authenticator / TOTP) para el panel admin:**
+- `/admin/seguridad`: activar/desactivar TOTP (QR + código de 6 dígitos) vía
+  `supabase.auth.mfa` (`enroll` / `challengeAndVerify` / `unenroll`).
+- `/admin/mfa/verificar`: paso de verificación tras el login si el admin ya
+  tiene un factor verificado.
+- Middleware y `requireAdmin()` exigen `aal2` antes de tocar cualquier ruta o
+  Server Action protegida — **opcional por cuenta**, no rompe a quien no lo
+  haya activado (Supabase solo exige `aal2` si el usuario tiene un factor
+  TOTP verificado; si nunca activó nada, sigue en `aal1` sin bloqueo).
+- Usuario admin creado: `capacitacion@inaciep.mx` (contraseña entregada aparte,
+  no en este archivo).
+
+**Deploy a Vercel — ya está en producción:**
+- Cuenta Vercel creada con correo de la oficina, equipo "Arcano Empresarial".
+- Repo `wensllei/examenes-giao` importado, variables de entorno cargadas
+  (pegando el `.env.local` completo vía "o pegue el contenido del archivo
+  .env" — el diálogo de "Importar .env" abre Finder y `.env.local` es un
+  archivo oculto, mejor evitarlo).
+- **Gotcha real**: el nombre del proyecto y el dominio parecían tener acento
+  (`exámenes-giao` en vez de `examenes-giao`) en varias pantallas de Vercel —
+  **era el traductor automático del navegador** "corrigiendo" el texto en
+  pantalla, no un dato real. Se confirmó desactivando la traducción del sitio.
+- Dominio de producción: **`https://examenes-giao.vercel.app`**.
+- `SMTP_PASSWORD` en Vercel va **sin** el escape de `\$` que tiene
+  `.env.local` (esa escapada es solo para el `dotenv-expand` que usa Next.js
+  al leer el archivo local; Vercel inyecta el valor tal cual).
+- `NEXT_PUBLIC_APP_URL` = `https://examenes-giao.vercel.app` (sin slash
+  final), agregada después del primer deploy + redeploy.
+- **Flujo de aquí en adelante**: seguimos desarrollando y probando local;
+  cada `git push` a `main` dispara un deploy automático a producción en
+  Vercel. Variables de entorno nuevas hay que agregarlas a mano ahí y
+  redesplegar — no se sincronizan solas desde `.env.local`.
+
+**Editor de texto enriquecido (negrita/viñetas):**
+- `src/components/rich-text/rich-text-field.tsx` (edición, `contentEditable`
+  + `document.execCommand` para negrita/lista — deprecado pero funcional en
+  todos los navegadores, se evitó meter una librería de editor completa para
+  solo dos botones) y `rich-text-content.tsx` (visualización, con
+  `sanitizeRichText()` en `src/lib/sanitize-rich-text.ts` — sanitizador por
+  lista blanca, no es para HTML arbitrario de terceros sino defensa en
+  profundidad ya que el contenido siempre lo escribe un admin autenticado).
+- Aplicado en: descripción de certificación, descripción de banco, y
+  `cert_descripcion`/`msg_inicio`/`msg_fin` de examen. El valor se sigue
+  guardando en la misma columna `text` de siempre (ahora con HTML simple en
+  vez de texto plano) — **no hubo migración de esquema**.
+- De paso se corrigió que `cert_descripcion` se capturaba en el form del
+  examen pero **nunca se mostraba en ningún lado** — ahora se ve en
+  `/examen/instrucciones`, debajo del título del examen.
+
+**Examen — botón "Terminar examen":**
+- El salto de preguntas y volver a las saltadas **ya existía** (el grid de
+  números arriba de cada pregunta y el botón "Responder más tarde" ya lo
+  resolvían) — no hizo falta construirlo de nuevo.
+- Lo que sí faltaba: el botón se veía como texto plano. Ahora
+  `<FinalizarButton destacado={todasRespondidas} />` se muestra como botón
+  real siempre, y cuando ya se respondieron todas las preguntas cambia a un
+  botón verde grande y evidente.
+
+### Pendiente: sistema multi-tenant (visión a futuro, NO empezado)
+
+El usuario planea eventualmente adaptar este sistema para que sea
+**multi-tenant** (varios clientes/organizaciones usando la misma plataforma,
+cada uno con sus propios exámenes/certificaciones/participantes aislados),
+inspirado en las funciones de **easy-lms.com**
+(https://www.easy-lms.com/es/funciones) — una plataforma de LMS/exámenes
+comercial. Todavía no se ha diseñado el enfoque (nueva tabla `tenants` +
+`parent_tenant` en las tablas existentes, vs. un proyecto Supabase por
+cliente, vs. schemas separados; RLS por tenant en vez de bypass total vía
+service_role como ahora). **No tocar nada de esto sin que el usuario lo pida
+explícitamente** — por ahora es solo la dirección a largo plazo, el sistema
+sigue siendo de un solo cliente (INACIEP).
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
@@ -548,12 +680,14 @@ formato genérico `PREFIJO-00001` que se había construido en la sección 10.
    ajeno al proyecto (cuenta de correo `jrubio@inaciep.mx` comprometida) — ver sección 8.
 5. ~~Arrancar el proyecto Next.js~~ **Hecho (2026-08-04)** — ver sección 5 de este
    archivo.
-6. Conectar el repo a Vercel (repo ya existe y tiene código; deploy pospuesto a
-   petición del usuario — ver sección 5).
+6. ~~Conectar el repo a Vercel~~ **Hecho (2026-08-07)** — ver sección 17.
+   Producción: `https://examenes-giao.vercel.app`.
 7. ~~Construir el flujo público del examen~~ **Hecho (2026-08-05)** — ver sección 9.
 8. ~~Calificación manual de `texto_libre` y emisión de certificados/folio~~ **Hecho
    (2026-08-05)** — ver sección 10 (módulo de Resultados).
 9. ~~Exportar respuestas/resultados a Excel~~ **Hecho (2026-08-05)** — ver sección 11.
-10. Vista agrupada por participante con acordeón de todos sus intentos (GIAO v8 la
-    tenía; aquí se simplificó a una fila por sesión/intento en Resultados — funcional
-    pero menos pulido que el original; retomar si hace falta).
+10. ~~Vista agrupada por participante con acordeón de todos sus intentos~~ **Hecho
+    (2026-08-07)** — ver sección 17 (`ResultadosAgrupados`).
+11. **Nuevo (2026-08-07):** sistema multi-tenant a futuro, inspirado en
+    easy-lms.com — ver sección 17, "Pendiente: sistema multi-tenant". Solo
+    visión a largo plazo, no empezar sin que el usuario lo pida.

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { AccionBoton } from "@/components/accion-boton";
+import { RichTextContent } from "@/components/rich-text/rich-text-content";
 import { toggleActivoCertificacion, eliminarCertificacion } from "./actions";
 
 export default async function CertificacionesPage() {
@@ -64,11 +65,10 @@ export default async function CertificacionesPage() {
                     >
                       {cert.nombre}
                     </Link>
-                    {cert.descripcion && (
-                      <div className="max-w-md truncate text-xs text-slate-400">
-                        {cert.descripcion}
-                      </div>
-                    )}
+                    <RichTextContent
+                      html={cert.descripcion}
+                      className="line-clamp-2 max-w-md text-xs text-slate-400"
+                    />
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-slate-600">
                     {cert.prefijo}

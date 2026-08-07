@@ -2,6 +2,7 @@ import Image from "next/image";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getExamSessionId } from "@/lib/exam/session-cookie";
+import { RichTextContent } from "@/components/rich-text/rich-text-content";
 import { ComenzarButton } from "./comenzar-button";
 
 export default async function InstruccionesPage() {
@@ -45,9 +46,15 @@ export default async function InstruccionesPage() {
         <p className="text-center text-xs font-medium uppercase tracking-wide text-slate-400">
           {examen.certificaciones?.nombre}
         </p>
-        <h1 className="mb-4 text-center text-lg font-semibold text-slate-900">
+        <h1 className="mb-1 text-center text-lg font-semibold text-slate-900">
           {examen.titulo}
         </h1>
+        <div className="mb-4">
+          <RichTextContent
+            html={examen.cert_descripcion}
+            className="text-center text-sm text-slate-500"
+          />
+        </div>
 
         {examen.imagen_url && (
           <div className="mb-6 flex flex-col items-center gap-2">
@@ -84,11 +91,7 @@ export default async function InstruccionesPage() {
           </div>
         </div>
 
-        {examen.msg_inicio && (
-          <p className="mb-6 whitespace-pre-line text-sm text-slate-600">
-            {examen.msg_inicio}
-          </p>
-        )}
+        <RichTextContent html={examen.msg_inicio} className="mb-6 text-sm text-slate-600" />
 
         <p className="mb-6 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
           No cierres ni recargues el navegador una vez que inicies — el examen

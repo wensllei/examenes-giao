@@ -43,7 +43,7 @@ export default async function PreguntaPage({
           <Image src="/logo.png" alt="INACIEP" width={120} height={31} />
           <div className="flex items-center gap-3">
             <Timer segundosIniciales={restante} />
-            <FinalizarButton />
+            <FinalizarButton destacado={todasRespondidas} />
           </div>
         </div>
       </header>

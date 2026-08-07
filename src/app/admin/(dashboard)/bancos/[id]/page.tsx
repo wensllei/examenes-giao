@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { AccionBoton } from "@/components/accion-boton";
+import { RichTextContent } from "@/components/rich-text/rich-text-content";
 import { toggleActivoPregunta, eliminarPregunta } from "./preguntas/actions";
 
 const TIPO_LABELS: Record<string, string> = {
@@ -41,9 +42,7 @@ export default async function BancoDetallePage({
           <h1 className="text-xl font-semibold text-slate-900">
             {banco.nombre}
           </h1>
-          {banco.descripcion && (
-            <p className="mt-1 text-sm text-slate-500">{banco.descripcion}</p>
-          )}
+          <RichTextContent html={banco.descripcion} className="mt-1 text-sm text-slate-500" />
         </div>
         <div className="flex items-center gap-3">
           <Link

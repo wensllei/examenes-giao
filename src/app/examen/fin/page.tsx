@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getExamSessionId } from "@/lib/exam/session-cookie";
 import { finalizarSesion } from "@/lib/exam/finalizar";
+import { RichTextContent } from "@/components/rich-text/rich-text-content";
 import { salir } from "./actions";
 
 export default async function FinPage() {
@@ -54,11 +55,7 @@ export default async function FinPage() {
           electrónico.
         </p>
 
-        {examen?.msg_fin && (
-          <p className="mb-4 whitespace-pre-line text-sm text-slate-500">
-            {examen.msg_fin}
-          </p>
-        )}
+        <RichTextContent html={examen?.msg_fin} className="mb-4 text-sm text-slate-500" />
 
         <form action={salir}>
           <button

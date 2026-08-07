@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
 import { useFormToast } from "@/hooks/use-form-toast";
+import { RichTextField } from "@/components/rich-text/rich-text-field";
 import type { ExamenFormState } from "./actions";
 
 const initialState: ExamenFormState = { error: null };
@@ -366,39 +367,21 @@ export function ExamenForm({
         >
           Descripción pública de la certificación
         </label>
-        <textarea
-          id="cert_descripcion"
-          name="cert_descripcion"
-          rows={2}
-          defaultValue={examen?.cert_descripcion ?? ""}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-        />
+        <RichTextField name="cert_descripcion" defaultValue={examen?.cert_descripcion} />
       </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="msg_inicio" className="text-sm font-medium text-slate-700">
           Mensaje de instrucciones (antes de iniciar)
         </label>
-        <textarea
-          id="msg_inicio"
-          name="msg_inicio"
-          rows={2}
-          defaultValue={examen?.msg_inicio ?? ""}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-        />
+        <RichTextField name="msg_inicio" defaultValue={examen?.msg_inicio} />
       </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="msg_fin" className="text-sm font-medium text-slate-700">
           Mensaje final (al terminar)
         </label>
-        <textarea
-          id="msg_fin"
-          name="msg_fin"
-          rows={2}
-          defaultValue={examen?.msg_fin ?? ""}
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-        />
+        <RichTextField name="msg_fin" defaultValue={examen?.msg_fin} />
       </div>
 
       {state.error && (
