@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
+import { useFormToast } from "@/hooks/use-form-toast";
 import type { PreguntaFormState } from "./actions";
 
 const initialState: PreguntaFormState = { error: null };
@@ -26,6 +27,7 @@ export function PreguntaForm({
   ) => Promise<PreguntaFormState>;
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
+  useFormToast(state);
   const [tipo, setTipo] = useState(pregunta?.tipo ?? "multiple");
   const isEdit = Boolean(pregunta);
 

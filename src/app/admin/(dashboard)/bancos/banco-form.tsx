@@ -3,50 +3,25 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
+import { useFormToast } from "@/hooks/use-form-toast";
 import type { BancoFormState } from "./actions";
 
 const initialState: BancoFormState = { error: null };
 
 export function BancoForm({
   banco,
-  certificaciones,
   action,
 }: {
   banco?: Tables<"bancos_preguntas">;
-  certificaciones: Pick<Tables<"certificaciones">, "id_cert" | "nombre">[];
   action: (prevState: BancoFormState, formData: FormData) => Promise<BancoFormState>;
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
+  useFormToast(state);
   const isEdit = Boolean(banco);
 
   return (
     <form action={formAction} className="flex max-w-lg flex-col gap-4">
       {banco && <input type="hidden" name="id_banco" value={banco.id_banco} />}
-
-      <div className="flex flex-col gap-1.5">
-        <label
-          htmlFor="parent_cert"
-          className="text-sm font-medium text-slate-700"
-        >
-          Certificación *
-        </label>
-        <select
-          id="parent_cert"
-          name="parent_cert"
-          required
-          defaultValue={banco?.parent_cert ?? ""}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-        >
-          <option value="" disabled>
-            Selecciona una certificación
-          </option>
-          {certificaciones.map((c) => (
-            <option key={c.id_cert} value={c.id_cert}>
-              {c.nombre}
-            </option>
-          ))}
-        </select>
-      </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="nombre" className="text-sm font-medium text-slate-700">

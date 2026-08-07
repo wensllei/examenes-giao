@@ -11,17 +11,11 @@ export default async function EditarBancoPage({
   const { id } = await params;
 
   const supabase = createAdminClient();
-  const [{ data: banco }, { data: certificaciones }] = await Promise.all([
-    supabase
-      .from("bancos_preguntas")
-      .select("*")
-      .eq("id_banco", Number(id))
-      .single(),
-    supabase
-      .from("certificaciones")
-      .select("id_cert, nombre")
-      .order("nombre", { ascending: true }),
-  ]);
+  const { data: banco } = await supabase
+    .from("bancos_preguntas")
+    .select("*")
+    .eq("id_banco", Number(id))
+    .single();
 
   if (!banco) notFound();
 
@@ -30,11 +24,7 @@ export default async function EditarBancoPage({
       <h1 className="mb-6 text-xl font-semibold text-slate-900">
         Editar banco de preguntas
       </h1>
-      <BancoForm
-        banco={banco}
-        certificaciones={certificaciones ?? []}
-        action={updateBanco}
-      />
+      <BancoForm banco={banco} action={updateBanco} />
     </div>
   );
 }

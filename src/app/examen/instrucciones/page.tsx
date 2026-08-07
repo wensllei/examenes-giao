@@ -45,9 +45,23 @@ export default async function InstruccionesPage() {
         <p className="text-center text-xs font-medium uppercase tracking-wide text-slate-400">
           {examen.certificaciones?.nombre}
         </p>
-        <h1 className="mb-6 text-center text-lg font-semibold text-slate-900">
+        <h1 className="mb-4 text-center text-lg font-semibold text-slate-900">
           {examen.titulo}
         </h1>
+
+        {examen.imagen_url && (
+          <div className="mb-6 flex flex-col items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={examen.imagen_url}
+              alt={`Curso: ${examen.titulo}`}
+              className="max-h-56 w-full rounded-lg border border-slate-200 object-contain"
+            />
+            <p className="text-xs text-slate-400">
+              Confirma que este examen corresponde al curso que tomaste.
+            </p>
+          </div>
+        )}
 
         <div className="mb-6 grid grid-cols-3 gap-3 text-center">
           <div className="rounded-lg bg-slate-50 p-3">

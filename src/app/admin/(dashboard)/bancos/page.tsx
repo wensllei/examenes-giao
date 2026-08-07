@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
+import { AccionBoton } from "@/components/accion-boton";
 import { toggleActivoBanco } from "./actions";
 
 export default async function BancosPage() {
@@ -9,7 +10,7 @@ export default async function BancosPage() {
   const supabase = createAdminClient();
   const { data: bancos } = await supabase
     .from("bancos_preguntas")
-    .select("*, certificaciones(nombre), banco_items(count)")
+    .select("*, banco_items(count)")
     .order("created_at", { ascending: false });
 
   return (
@@ -20,8 +21,8 @@ export default async function BancosPage() {
             Bancos de preguntas
           </h1>
           <p className="text-sm text-slate-500">
-            Cada banco pertenece a una certificación y se puede reutilizar en
-            varios exámenes.
+            Nombra el banco y carga sus preguntas — luego elige qué banco usa
+            cada examen al crearlo.
           </p>
         </div>
         <Link
@@ -44,7 +45,6 @@ export default async function BancosPage() {
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-4 py-3 font-medium">Nombre</th>
-                <th className="px-4 py-3 font-medium">Certificación</th>
                 <th className="px-4 py-3 font-medium">Preguntas</th>
                 <th className="px-4 py-3 font-medium">Estado</th>
                 <th className="px-4 py-3 font-medium" />
@@ -62,9 +62,6 @@ export default async function BancosPage() {
                     </Link>
                   </td>
                   <td className="px-4 py-3 text-slate-600">
-                    {banco.certificaciones?.nombre ?? "—"}
-                  </td>
-                  <td className="px-4 py-3 text-slate-600">
                     {banco.banco_items?.[0]?.count ?? 0}
                   </td>
                   <td className="px-4 py-3">
@@ -80,20 +77,17 @@ export default async function BancosPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-3">
-                      <form
+                      <AccionBoton
                         action={toggleActivoBanco.bind(
                           null,
                           banco.id_banco,
                           !banco.activo
                         )}
-                      >
-                        <button
-                          type="submit"
-                          className="text-xs font-medium text-slate-500 hover:text-slate-700"
-                        >
-                          {banco.activo ? "Desactivar" : "Activar"}
-                        </button>
-                      </form>
+                        label={banco.activo ? "Desactivar" : "Activar"}
+                        pendingLabel="…"
+                        className="text-xs font-medium text-slate-500 hover:text-slate-700"
+                        silencioso
+                      />
                       <Link
                         href={`/admin/bancos/${banco.id_banco}/editar`}
                         className="text-xs font-medium text-[#0d1b42] hover:underline"

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
+import { useFormToast } from "@/hooks/use-form-toast";
 import type { ParticipanteFormState } from "./actions";
 
 const initialState: ParticipanteFormState = { error: null };
@@ -20,6 +21,7 @@ export function ParticipanteForm({
   ) => Promise<ParticipanteFormState>;
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
+  useFormToast(state);
   const isEdit = Boolean(participante);
 
   return (

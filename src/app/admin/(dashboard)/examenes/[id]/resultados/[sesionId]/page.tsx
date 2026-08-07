@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
+import { AccionBoton } from "@/components/accion-boton";
 import {
   obtenerCertificadoDeSesion,
   folioCertificado,
@@ -109,23 +110,20 @@ export default async function DetalleResultadoPage({
                 : "Pendiente"}
           </span>
           {sesion.iniciado_en ? (
-            <div className="flex gap-2 text-xs">
-              <form action={marcarAprobado.bind(null, idSesion, examId, true)}>
-                <button
-                  type="submit"
-                  className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 font-medium text-emerald-700 hover:bg-emerald-100"
-                >
-                  Aprobar
-                </button>
-              </form>
-              <form action={marcarAprobado.bind(null, idSesion, examId, false)}>
-                <button
-                  type="submit"
-                  className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 font-medium text-red-700 hover:bg-red-100"
-                >
-                  Desaprobar
-                </button>
-              </form>
+            <div className="flex flex-col items-end gap-1">
+              <AccionBoton
+                action={marcarAprobado.bind(null, idSesion, examId, false)}
+                label="Desaprobar"
+                pendingLabel="…"
+                className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-100"
+                silencioso
+              />
+              {sesion.aprobado !== true && (
+                <p className="max-w-[180px] text-right text-[11px] text-slate-400">
+                  Para aprobar, selecciónalo en la lista de Resultados y revisa
+                  antes de confirmar.
+                </p>
+              )}
             </div>
           ) : (
             <p className="text-xs text-slate-400">
@@ -141,11 +139,13 @@ export default async function DetalleResultadoPage({
             {pendientes} respuesta{pendientes === 1 ? "" : "s"} de texto libre
             sin calificar.
           </span>
-          <form action={marcarTodasCorrectas.bind(null, idSesion, examId)}>
-            <button type="submit" className="font-medium underline">
-              Marcar todas correctas
-            </button>
-          </form>
+          <AccionBoton
+            action={marcarTodasCorrectas.bind(null, idSesion, examId)}
+            label="Marcar todas correctas"
+            pendingLabel="Marcando…"
+            className="font-medium underline"
+            silencioso
+          />
         </div>
       )}
 
@@ -196,7 +196,7 @@ export default async function DetalleResultadoPage({
                     <div className="mt-2 flex items-center gap-3">
                       {respuesta.es_correcta === null ? (
                         <>
-                          <form
+                          <AccionBoton
                             action={calificarRespuesta.bind(
                               null,
                               respuesta.id_respuesta,
@@ -204,15 +204,12 @@ export default async function DetalleResultadoPage({
                               examId,
                               true
                             )}
-                          >
-                            <button
-                              type="submit"
-                              className="rounded-lg bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
-                            >
-                              ✓ Correcta
-                            </button>
-                          </form>
-                          <form
+                            label="✓ Correcta"
+                            pendingLabel="…"
+                            className="rounded-lg bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                            silencioso
+                          />
+                          <AccionBoton
                             action={calificarRespuesta.bind(
                               null,
                               respuesta.id_respuesta,
@@ -220,14 +217,11 @@ export default async function DetalleResultadoPage({
                               examId,
                               false
                             )}
-                          >
-                            <button
-                              type="submit"
-                              className="rounded-lg bg-red-50 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
-                            >
-                              ✗ Incorrecta
-                            </button>
-                          </form>
+                            label="✗ Incorrecta"
+                            pendingLabel="…"
+                            className="rounded-lg bg-red-50 px-3 py-1 text-xs font-medium text-red-700 hover:bg-red-100"
+                            silencioso
+                          />
                         </>
                       ) : (
                         <span

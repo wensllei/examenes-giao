@@ -9,7 +9,7 @@ import {
   eliminarParticipante,
   notificarTodosPendientes,
 } from "./actions";
-import { AccionBoton } from "./accion-boton";
+import { AccionBoton } from "@/components/accion-boton";
 
 const ESTADO_PAGO_LABELS: Record<string, string> = {
   pagado: "Pagado",

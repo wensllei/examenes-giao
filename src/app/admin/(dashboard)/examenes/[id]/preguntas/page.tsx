@@ -16,18 +16,18 @@ export default async function AsignarPreguntasPage({
 
   const { data: examen } = await supabase
     .from("examenes")
-    .select("*, certificaciones(nombre)")
+    .select("*, certificaciones(nombre), bancos_preguntas(id_banco, nombre)")
     .eq("id_exam", examId)
     .single();
 
   if (!examen) notFound();
 
-  const [{ data: bancos }, { data: poolActual }] = await Promise.all([
+  const [{ data: preguntas }, { data: poolActual }] = await Promise.all([
     supabase
-      .from("bancos_preguntas")
-      .select("id_banco, nombre, banco_items(id_item, pregunta, tipo, activo)")
-      .eq("parent_cert", examen.parent_cert)
-      .order("nombre", { ascending: true }),
+      .from("banco_items")
+      .select("id_item, pregunta, tipo, activo")
+      .eq("parent_banco", examen.parent_banco)
+      .order("created_at", { ascending: true }),
     supabase
       .from("exam_items")
       .select("parent_item")
@@ -38,13 +38,15 @@ export default async function AsignarPreguntasPage({
     (poolActual ?? []).map((row) => row.parent_item)
   );
 
-  const grupos = (bancos ?? []).map((banco) => ({
-    id_banco: banco.id_banco,
-    nombre: banco.nombre,
-    preguntas: (banco.banco_items ?? []).filter((p) => p.activo),
-  }));
+  const grupos = [
+    {
+      id_banco: examen.parent_banco,
+      nombre: examen.bancos_preguntas?.nombre ?? "Banco de preguntas",
+      preguntas: (preguntas ?? []).filter((p) => p.activo),
+    },
+  ];
 
-  const totalDisponibles = grupos.reduce((acc, g) => acc + g.preguntas.length, 0);
+  const totalDisponibles = grupos[0].preguntas.length;
 
   return (
     <div>
@@ -55,18 +57,22 @@ export default async function AsignarPreguntasPage({
         Asignar preguntas — {examen.titulo}
       </h1>
       <p className="mb-6 text-sm text-slate-500">
-        Selecciona qué preguntas de los bancos de esta certificación entran al
-        pool del examen. Al iniciar, cada participante recibe{" "}
+        Selecciona qué preguntas del banco{" "}
+        <strong>{examen.bancos_preguntas?.nombre}</strong> entran al pool del
+        examen. Al iniciar, cada participante recibe{" "}
         <strong>{examen.num_preguntas}</strong> preguntas sorteadas al azar de
         este pool ({totalDisponibles} disponibles en total).
       </p>
 
-      {grupos.length === 0 ? (
+      {totalDisponibles === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <p className="text-sm text-slate-500">
-            Esta certificación todavía no tiene bancos de preguntas.{" "}
-            <Link href="/admin/bancos/nuevo" className="text-[#0d1b42] underline">
-              Crea uno
+            Este banco todavía no tiene preguntas activas.{" "}
+            <Link
+              href={`/admin/bancos/${examen.parent_banco}/preguntas/nueva`}
+              className="text-[#0d1b42] underline"
+            >
+              Agrega una
             </Link>
             .
           </p>

@@ -22,7 +22,7 @@ export default async function DashboardLayout({
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-3">
+        <div className="mx-auto flex max-w-350 flex-col gap-3 px-6 py-3">
           <div className="flex items-center justify-between">
             <Link href="/admin">
               <Image src="/logo.png" alt="INACIEP" width={140} height={36} />
@@ -45,7 +45,7 @@ export default async function DashboardLayout({
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+      <main className="mx-auto max-w-350 px-6 py-8">{children}</main>
     </div>
   );
 }

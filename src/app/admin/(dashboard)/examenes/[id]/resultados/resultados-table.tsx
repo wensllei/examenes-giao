@@ -2,6 +2,9 @@
 
 import { useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/components/toast/toast-context";
+import { AccionBoton } from "@/components/accion-boton";
 import { marcarAprobado, marcarAprobadoMasivo } from "./actions";
 
 type Fila = {
@@ -32,6 +35,8 @@ export function ResultadosTable({
   filas: Fila[];
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const { showToast } = useToast();
+  const router = useRouter();
 
   return (
     <form ref={formRef} className="flex flex-col gap-3">
@@ -122,28 +127,19 @@ export function ResultadosTable({
                       Ver respuestas
                     </Link>
                     {puedeCalificar ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => marcarAprobado(f.id_sesion, examId, true)}
-                          className="font-medium text-emerald-600 hover:underline"
-                        >
-                          Aprobar
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => marcarAprobado(f.id_sesion, examId, false)}
-                          className="font-medium text-red-600 hover:underline"
-                        >
-                          Desaprobar
-                        </button>
-                      </>
+                      <AccionBoton
+                        action={marcarAprobado.bind(null, f.id_sesion, examId, false)}
+                        label="Desaprobar"
+                        pendingLabel="…"
+                        className="font-medium text-red-600 hover:underline"
+                        silencioso
+                      />
                     ) : (
                       <span
                         className="text-slate-300"
                         title="No presentó el examen todavía"
                       >
-                        Aprobar · Desaprobar
+                        Desaprobar
                       </span>
                     )}
                   </div>
@@ -160,7 +156,13 @@ export function ResultadosTable({
           type="button"
           onClick={() => {
             const fd = new FormData(formRef.current!);
-            marcarAprobadoMasivo(examId, true, fd);
+            const ids = fd.getAll("sesion_ids");
+            if (ids.length === 0) {
+              showToast("error", "No seleccionaste ningún participante.");
+              return;
+            }
+            const query = ids.map((id) => `sesion=${id}`).join("&");
+            router.push(`/admin/examenes/${examId}/resultados/revisar?${query}`);
           }}
           className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 font-medium text-emerald-700 hover:bg-emerald-100"
         >
@@ -168,9 +170,10 @@ export function ResultadosTable({
         </button>
         <button
           type="button"
-          onClick={() => {
+          onClick={async () => {
             const fd = new FormData(formRef.current!);
-            marcarAprobadoMasivo(examId, false, fd);
+            const r = await marcarAprobadoMasivo(examId, false, fd);
+            showToast(r.success ? "success" : "error", r.message ?? "");
           }}
           className="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 font-medium text-red-700 hover:bg-red-100"
         >

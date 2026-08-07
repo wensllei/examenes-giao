@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
+import { AccionBoton } from "@/components/accion-boton";
 import { toggleActivoPregunta } from "./preguntas/actions";
 
 const TIPO_LABELS: Record<string, string> = {
@@ -21,7 +22,7 @@ export default async function BancoDetallePage({
   const [{ data: banco }, { data: preguntas }] = await Promise.all([
     supabase
       .from("bancos_preguntas")
-      .select("*, certificaciones(nombre)")
+      .select("*")
       .eq("id_banco", bancoId)
       .single(),
     supabase
@@ -37,9 +38,6 @@ export default async function BancoDetallePage({
     <div>
       <div className="mb-6 flex items-start justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-            {banco.certificaciones?.nombre}
-          </p>
           <h1 className="text-xl font-semibold text-slate-900">
             {banco.nombre}
           </h1>
@@ -145,21 +143,18 @@ export default async function BancoDetallePage({
                   >
                     Editar
                   </Link>
-                  <form
+                  <AccionBoton
                     action={toggleActivoPregunta.bind(
                       null,
                       p.id_item,
                       bancoId,
                       !p.activo
                     )}
-                  >
-                    <button
-                      type="submit"
-                      className="font-medium text-slate-500 hover:text-slate-700"
-                    >
-                      {p.activo ? "Desactivar" : "Activar"}
-                    </button>
-                  </form>
+                    label={p.activo ? "Desactivar" : "Activar"}
+                    pendingLabel="…"
+                    className="font-medium text-slate-500 hover:text-slate-700"
+                    silencioso
+                  />
                 </div>
               </div>
             </div>

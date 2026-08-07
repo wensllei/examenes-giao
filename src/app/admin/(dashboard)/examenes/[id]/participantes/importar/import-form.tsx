@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useToast } from "@/components/toast/toast-context";
 import { importarParticipantes, type ImportState } from "./actions";
 
 const initialState: ImportState = { error: null, result: null };
@@ -11,6 +12,24 @@ export function ImportForm({ examId }: { examId: number }) {
     importarParticipantes,
     initialState
   );
+  const { showToast } = useToast();
+  const ultimo = useRef(state);
+
+  useEffect(() => {
+    if (state !== ultimo.current) {
+      if (state.error) {
+        showToast("error", state.error);
+      } else if (state.result) {
+        const { insertados, fallidos } = state.result;
+        showToast(
+          fallidos.length === 0 ? "success" : "error",
+          `${insertados} participante${insertados === 1 ? "" : "s"} importado${insertados === 1 ? "" : "s"}` +
+            (fallidos.length > 0 ? `, ${fallidos.length} con error.` : ".")
+        );
+      }
+    }
+    ultimo.current = state;
+  }, [state, showToast]);
 
   return (
     <div className="flex max-w-xl flex-col gap-6">

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
+import { useFormToast } from "@/hooks/use-form-toast";
 import type { CertFormState } from "./actions";
 
 const initialState: CertFormState = { error: null };
@@ -15,6 +16,7 @@ export function CertificacionForm({
   action: (prevState: CertFormState, formData: FormData) => Promise<CertFormState>;
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
+  useFormToast(state);
   const isEdit = Boolean(certificacion);
 
   return (

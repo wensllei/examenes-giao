@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -9,13 +8,14 @@ import {
   generarPassword,
   enviarCredencialesSiAplica,
 } from "@/lib/exam/credenciales";
+import type { ActionState, FormActionState } from "@/lib/action-state";
 
-export type ParticipanteFormState = { error: string | null };
+export type ParticipanteFormState = FormActionState;
 
 /** Resultado de una acción puntual (generar/reenviar/nuevo intento) — para
  * mostrar feedback real en la UI en vez de que el botón no parezca hacer
  * nada. */
-export type AccionState = { success: boolean; message: string | null };
+export type AccionState = ActionState;
 const accionInicial: AccionState = { success: true, message: null };
 
 const TIPOS_ESTUDIANTE = ["R", "S"] as const;
@@ -139,7 +139,12 @@ export async function createParticipante(
   }
 
   revalidatePath(`/admin/examenes/${parentExam}/participantes`);
-  redirect(`/admin/examenes/${parentExam}/participantes`);
+  return {
+    error: null,
+    success: true,
+    message: "Participante creado.",
+    redirectTo: `/admin/examenes/${parentExam}/participantes`,
+  };
 }
 
 export async function updateParticipante(
@@ -202,7 +207,12 @@ export async function updateParticipante(
   }
 
   revalidatePath(`/admin/examenes/${parentExam}/participantes`);
-  redirect(`/admin/examenes/${parentExam}/participantes`);
+  return {
+    error: null,
+    success: true,
+    message: "Cambios guardados.",
+    redirectTo: `/admin/examenes/${parentExam}/participantes`,
+  };
 }
 
 /** Genera credenciales solo si el participante todavía no tiene ninguna sesión. */

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
+import { AccionBoton } from "@/components/accion-boton";
 import { toggleActivoExamen } from "./actions";
 
 function formatFecha(iso: string) {
@@ -124,20 +125,17 @@ export default async function ExamenesPage() {
                     >
                       Editar
                     </Link>
-                    <form
+                    <AccionBoton
                       action={toggleActivoExamen.bind(
                         null,
                         exam.id_exam,
                         !exam.activo
                       )}
-                    >
-                      <button
-                        type="submit"
-                        className="font-medium text-slate-500 hover:text-slate-700"
-                      >
-                        {exam.activo ? "Desactivar" : "Activar"}
-                      </button>
-                    </form>
+                      label={exam.activo ? "Desactivar" : "Activar"}
+                      pendingLabel="…"
+                      className="font-medium text-slate-500 hover:text-slate-700"
+                      silencioso
+                    />
                   </div>
                 </div>
               </div>

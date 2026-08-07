@@ -3,7 +3,8 @@ import Link from "next/link";
 const secciones = [
   {
     nombre: "Certificaciones",
-    descripcion: "Catálogo de certificaciones y sus bancos de preguntas.",
+    descripcion:
+      "Catálogo de certificaciones y sus bancos de preguntas. Entra a una para ver sus participantes certificados.",
     href: "/admin/certificaciones",
   },
   {
@@ -13,12 +14,8 @@ const secciones = [
   },
   {
     nombre: "Exámenes",
-    descripcion: "Configuración, ventana de disponibilidad y pool de preguntas.",
-    href: "/admin/examenes",
-  },
-  {
-    nombre: "Participantes y resultados",
-    descripcion: "Entra a un examen para ver sus participantes, credenciales y resultados.",
+    descripcion:
+      "Configuración, ventana de disponibilidad y pool de preguntas. Entra a un examen para ver sus participantes, credenciales y resultados.",
     href: "/admin/examenes",
   },
 ];

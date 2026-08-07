@@ -1,14 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { ActionState } from "@/lib/action-state";
 
 export async function setPoolPreguntas(
   parent_exam: number,
+  _prevState: ActionState,
   formData: FormData
-) {
+): Promise<ActionState> {
   await requireAdmin();
 
   let idsSeleccionados = formData
@@ -47,7 +48,7 @@ export async function setPoolPreguntas(
 
   if (deleteError) {
     console.error("[setPoolPreguntas] delete", deleteError);
-    return;
+    return { success: false, message: "No se pudo guardar el pool de preguntas." };
   }
 
   if (idsSeleccionados.length > 0) {
@@ -57,11 +58,15 @@ export async function setPoolPreguntas(
 
     if (insertError) {
       console.error("[setPoolPreguntas] insert", insertError);
-      return;
+      return { success: false, message: "No se pudo guardar el pool de preguntas." };
     }
   }
 
   revalidatePath(`/admin/examenes/${parent_exam}/preguntas`);
   revalidatePath("/admin/examenes");
-  redirect("/admin/examenes");
+
+  return {
+    success: true,
+    message: `Pool guardado: ${idsSeleccionados.length} pregunta${idsSeleccionados.length === 1 ? "" : "s"}.`,
+  };
 }

@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { ActionState, FormActionState } from "@/lib/action-state";
 
-export type CertFormState = { error: string | null };
+export type CertFormState = FormActionState;
 
 type CertInput = {
   nombre: string;
@@ -57,7 +57,12 @@ export async function createCertificacion(
   }
 
   revalidatePath("/admin/certificaciones");
-  redirect("/admin/certificaciones");
+  return {
+    error: null,
+    success: true,
+    message: "Certificación creada.",
+    redirectTo: "/admin/certificaciones",
+  };
 }
 
 export async function updateCertificacion(
@@ -92,20 +97,37 @@ export async function updateCertificacion(
   }
 
   revalidatePath("/admin/certificaciones");
-  redirect("/admin/certificaciones");
+  return {
+    error: null,
+    success: true,
+    message: "Cambios guardados.",
+    redirectTo: "/admin/certificaciones",
+  };
 }
 
 export async function toggleActivoCertificacion(
   id_cert: number,
-  nuevoValor: boolean
-) {
+  nuevoValor: boolean,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
-  await supabase
+  const { error } = await supabase
     .from("certificaciones")
     .update({ activo: nuevoValor })
     .eq("id_cert", id_cert);
 
   revalidatePath("/admin/certificaciones");
+
+  if (error) {
+    console.error("[toggleActivoCertificacion]", error);
+    return { success: false, message: "No se pudo cambiar el estado." };
+  }
+
+  return {
+    success: true,
+    message: nuevoValor ? "Certificación activada." : "Certificación desactivada.",
+  };
 }

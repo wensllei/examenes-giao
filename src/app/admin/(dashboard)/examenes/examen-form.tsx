@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
+import { useFormToast } from "@/hooks/use-form-toast";
 import type { ExamenFormState } from "./actions";
 
 const initialState: ExamenFormState = { error: null };
@@ -17,23 +18,110 @@ function isoToDatetimeLocal(iso: string | null | undefined): string {
   )}:${pad(d.getMinutes())}`;
 }
 
+type BancoOpcion = { id_banco: number; nombre: string; preguntasActivas: number };
+
 export function ExamenForm({
   examen,
   certificaciones,
+  bancos,
   poolTieneTextoLibre = false,
   action,
 }: {
   examen?: Tables<"examenes">;
   certificaciones: Pick<Tables<"certificaciones">, "id_cert" | "nombre">[];
+  /** Bancos disponibles para elegir, con su conteo de preguntas activas. */
+  bancos: BancoOpcion[];
   poolTieneTextoLibre?: boolean;
   action: (prevState: ExamenFormState, formData: FormData) => Promise<ExamenFormState>;
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
+  useFormToast(state);
   const isEdit = Boolean(examen);
+  const [bancoSeleccionado, setBancoSeleccionado] = useState<number | "">(
+    examen?.parent_banco ?? ""
+  );
+  const preguntasDisponibles =
+    bancoSeleccionado !== ""
+      ? (bancos.find((b) => b.id_banco === bancoSeleccionado)?.preguntasActivas ?? 0)
+      : null;
 
   return (
     <form action={formAction} className="flex max-w-2xl flex-col gap-4">
       {examen && <input type="hidden" name="id_exam" value={examen.id_exam} />}
+
+      <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <p className="mb-3 text-sm font-medium text-slate-700">
+          Certificado a emitir
+        </p>
+        <div className="grid grid-cols-2 gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="cert_fecha_emision"
+              className="text-sm font-medium text-slate-700"
+            >
+              Fecha de emisión
+            </label>
+            <input
+              id="cert_fecha_emision"
+              name="cert_fecha_emision"
+              type="date"
+              defaultValue={examen?.cert_fecha_emision ?? ""}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="cert_fecha_vigencia"
+              className="text-sm font-medium text-slate-700"
+            >
+              Fecha de vencimiento
+            </label>
+            <input
+              id="cert_fecha_vigencia"
+              name="cert_fecha_vigencia"
+              type="date"
+              defaultValue={examen?.cert_fecha_vigencia ?? ""}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            />
+          </div>
+        </div>
+        <p className="mt-2 text-xs text-slate-400">
+          Los certificados se imprimen físicamente en lote. Si dejas esto
+          vacío, cada certificado se emite con la fecha en que se aprueba al
+          participante y vence 2 años después.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="imagen" className="text-sm font-medium text-slate-700">
+          Imagen / pauta del curso
+        </label>
+        {examen?.imagen_url && (
+          <div className="mb-1 flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={examen.imagen_url}
+              alt="Imagen actual del examen"
+              className="h-16 w-28 rounded-lg border border-slate-200 object-cover"
+            />
+            <label className="flex items-center gap-2 text-xs text-slate-500">
+              <input type="checkbox" name="quitar_imagen" className="h-4 w-4 rounded border-slate-300" />
+              Quitar imagen actual
+            </label>
+          </div>
+        )}
+        <input
+          id="imagen"
+          name="imagen"
+          type="file"
+          accept="image/*"
+          className="text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
+        />
+        <p className="text-xs text-slate-400">
+          Se le muestra al participante antes de iniciar, para que confirme
+          que el examen corresponde al curso que tomó.
+        </p>
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="parent_cert" className="text-sm font-medium text-slate-700">
@@ -55,6 +143,53 @@ export function ExamenForm({
             </option>
           ))}
         </select>
+        <p className="text-xs text-slate-400">
+          Determina el folio y prefijo del certificado que se emite al aprobar.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="parent_banco" className="text-sm font-medium text-slate-700">
+          Banco de preguntas *
+        </label>
+        <select
+          id="parent_banco"
+          name="parent_banco"
+          required
+          defaultValue={examen?.parent_banco ?? ""}
+          onChange={(e) => setBancoSeleccionado(Number(e.target.value))}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+        >
+          <option value="" disabled>
+            Selecciona un banco de preguntas
+          </option>
+          {bancos.map((b) => (
+            <option key={b.id_banco} value={b.id_banco}>
+              {b.nombre} ({b.preguntasActivas} pregunta{b.preguntasActivas === 1 ? "" : "s"} activa
+              {b.preguntasActivas === 1 ? "" : "s"})
+            </option>
+          ))}
+        </select>
+        {bancoSeleccionado !== "" && (
+          <p
+            className={`text-xs ${
+              preguntasDisponibles === 0 ? "font-medium text-red-600" : "text-slate-400"
+            }`}
+          >
+            {preguntasDisponibles === 0
+              ? "Este banco no tiene preguntas activas todavía — cárgalas en Bancos de preguntas."
+              : `De aquí sale el pool de preguntas que verán los participantes.`}
+          </p>
+        )}
+        {bancos.length === 0 && (
+          <p className="text-xs font-medium text-red-600">
+            No hay bancos de preguntas creados todavía.{" "}
+            <Link href="/admin/bancos/nuevo" className="underline">
+              Crea uno primero
+            </Link>
+            .
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-1.5">

@@ -1,7 +1,3 @@
-// Generado automáticamente desde el esquema real de Supabase
-// (mcp__supabase__generate_typescript_types). No editar a mano — si cambia
-// el esquema (nueva migración), regenerar este archivo completo.
-
 export type Json =
   | string
   | number
@@ -75,7 +71,6 @@ export type Database = {
           descripcion: string | null
           id_banco: number
           nombre: string
-          parent_cert: number
         }
         Insert: {
           activo?: boolean
@@ -83,7 +78,6 @@ export type Database = {
           descripcion?: string | null
           id_banco?: never
           nombre: string
-          parent_cert: number
         }
         Update: {
           activo?: boolean
@@ -91,17 +85,8 @@ export type Database = {
           descripcion?: string | null
           id_banco?: never
           nombre?: string
-          parent_cert?: number
         }
-        Relationships: [
-          {
-            foreignKeyName: "bancos_preguntas_parent_cert_fkey"
-            columns: ["parent_cert"]
-            isOneToOne: false
-            referencedRelation: "certificaciones"
-            referencedColumns: ["id_cert"]
-          },
-        ]
+        Relationships: []
       }
       certificaciones: {
         Row: {
@@ -136,14 +121,64 @@ export type Database = {
         }
         Relationships: []
       }
+      certificado_eventos: {
+        Row: {
+          anio: number
+          created_at: string
+          fecha_emision: string
+          fecha_vigencia: string
+          id_evento: number
+          parent_certificado: number
+          parent_sesion: number | null
+          tipo_evento: string
+        }
+        Insert: {
+          anio: number
+          created_at?: string
+          fecha_emision?: string
+          fecha_vigencia: string
+          id_evento?: never
+          parent_certificado: number
+          parent_sesion?: number | null
+          tipo_evento: string
+        }
+        Update: {
+          anio?: number
+          created_at?: string
+          fecha_emision?: string
+          fecha_vigencia?: string
+          id_evento?: never
+          parent_certificado?: number
+          parent_sesion?: number | null
+          tipo_evento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificado_eventos_parent_certificado_fkey"
+            columns: ["parent_certificado"]
+            isOneToOne: false
+            referencedRelation: "certificados"
+            referencedColumns: ["id_certificado"]
+          },
+          {
+            foreignKeyName: "certificado_eventos_parent_sesion_fkey"
+            columns: ["parent_sesion"]
+            isOneToOne: false
+            referencedRelation: "exam_sesiones"
+            referencedColumns: ["id_sesion"]
+          },
+        ]
+      }
       certificados: {
         Row: {
           condicion: boolean
           created_at: string
+          email: string
           id_certificado: number
+          nombre: string
           numero_serie: number
           parent_cert: number
-          parent_participante: number
+          parent_participante: number | null
           prefijo: string
           sede: string
           tipo_estudiante: string
@@ -151,10 +186,12 @@ export type Database = {
         Insert: {
           condicion?: boolean
           created_at?: string
+          email: string
           id_certificado?: never
+          nombre: string
           numero_serie: number
           parent_cert: number
-          parent_participante: number
+          parent_participante?: number | null
           prefijo: string
           sede: string
           tipo_estudiante: string
@@ -162,10 +199,12 @@ export type Database = {
         Update: {
           condicion?: boolean
           created_at?: string
+          email?: string
           id_certificado?: never
+          nombre?: string
           numero_serie?: number
           parent_cert?: number
-          parent_participante?: number
+          parent_participante?: number | null
           prefijo?: string
           sede?: string
           tipo_estudiante?: string
@@ -184,54 +223,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "participantes"
             referencedColumns: ["id_participante"]
-          },
-        ]
-      }
-      certificado_eventos: {
-        Row: {
-          anio: number
-          created_at: string
-          fecha_emision: string
-          fecha_vigencia: string
-          id_evento: number
-          parent_certificado: number
-          parent_sesion: number
-          tipo_evento: string
-        }
-        Insert: {
-          anio: number
-          created_at?: string
-          fecha_emision?: string
-          fecha_vigencia: string
-          id_evento?: never
-          parent_certificado: number
-          parent_sesion: number
-          tipo_evento: string
-        }
-        Update: {
-          anio?: number
-          created_at?: string
-          fecha_emision?: string
-          fecha_vigencia?: string
-          id_evento?: never
-          parent_certificado?: number
-          parent_sesion?: number
-          tipo_evento?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "certificado_eventos_parent_certificado_fkey"
-            columns: ["parent_certificado"]
-            isOneToOne: false
-            referencedRelation: "certificados"
-            referencedColumns: ["id_certificado"]
-          },
-          {
-            foreignKeyName: "certificado_eventos_parent_sesion_fkey"
-            columns: ["parent_sesion"]
-            isOneToOne: false
-            referencedRelation: "exam_sesiones"
-            referencedColumns: ["id_sesion"]
           },
         ]
       }
@@ -393,16 +384,20 @@ export type Database = {
           activo: boolean
           auto_calificacion: boolean
           cert_descripcion: string | null
+          cert_fecha_emision: string | null
+          cert_fecha_vigencia: string | null
           created_at: string
           fecha_fin: string
           fecha_inicio: string
           id_exam: number
+          imagen_url: string | null
           intentos_max: number
           modo_prueba: boolean
           msg_fin: string | null
           msg_inicio: string | null
           num_preguntas: number
           orden_preguntas: string
+          parent_banco: number
           parent_cert: number
           puntaje_min: number
           tiempo_total_min: number
@@ -413,16 +408,20 @@ export type Database = {
           activo?: boolean
           auto_calificacion?: boolean
           cert_descripcion?: string | null
+          cert_fecha_emision?: string | null
+          cert_fecha_vigencia?: string | null
           created_at?: string
           fecha_fin: string
           fecha_inicio: string
           id_exam?: never
+          imagen_url?: string | null
           intentos_max?: number
           modo_prueba?: boolean
           msg_fin?: string | null
           msg_inicio?: string | null
           num_preguntas?: number
           orden_preguntas?: string
+          parent_banco: number
           parent_cert: number
           puntaje_min?: number
           tiempo_total_min?: number
@@ -433,16 +432,20 @@ export type Database = {
           activo?: boolean
           auto_calificacion?: boolean
           cert_descripcion?: string | null
+          cert_fecha_emision?: string | null
+          cert_fecha_vigencia?: string | null
           created_at?: string
           fecha_fin?: string
           fecha_inicio?: string
           id_exam?: never
+          imagen_url?: string | null
           intentos_max?: number
           modo_prueba?: boolean
           msg_fin?: string | null
           msg_inicio?: string | null
           num_preguntas?: number
           orden_preguntas?: string
+          parent_banco?: number
           parent_cert?: number
           puntaje_min?: number
           tiempo_total_min?: number
@@ -450,6 +453,13 @@ export type Database = {
           token_prueba?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "examenes_parent_banco_fkey"
+            columns: ["parent_banco"]
+            isOneToOne: false
+            referencedRelation: "bancos_preguntas"
+            referencedColumns: ["id_banco"]
+          },
           {
             foreignKeyName: "examenes_parent_cert_fkey"
             columns: ["parent_cert"]

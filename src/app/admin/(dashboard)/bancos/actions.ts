@@ -1,29 +1,24 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { ActionState, FormActionState } from "@/lib/action-state";
 
-export type BancoFormState = { error: string | null };
+export type BancoFormState = FormActionState;
 
 type BancoInput = {
   nombre: string;
-  parent_cert: number;
   descripcion: string | null;
 };
 
 function parseBancoInput(formData: FormData): BancoInput | { error: string } {
   const nombre = String(formData.get("nombre") ?? "").trim();
-  const parent_cert = Number(formData.get("parent_cert"));
   const descripcion = String(formData.get("descripcion") ?? "").trim();
 
   if (!nombre) return { error: "El nombre es obligatorio." };
-  if (!parent_cert || Number.isNaN(parent_cert)) {
-    return { error: "Selecciona una certificación." };
-  }
 
-  return { nombre, parent_cert, descripcion: descripcion || null };
+  return { nombre, descripcion: descripcion || null };
 }
 
 export async function createBanco(
@@ -48,7 +43,12 @@ export async function createBanco(
   }
 
   revalidatePath("/admin/bancos");
-  redirect(`/admin/bancos/${data.id_banco}`);
+  return {
+    error: null,
+    success: true,
+    message: "Banco de preguntas creado.",
+    redirectTo: `/admin/bancos/${data.id_banco}`,
+  };
 }
 
 export async function updateBanco(
@@ -77,18 +77,38 @@ export async function updateBanco(
 
   revalidatePath("/admin/bancos");
   revalidatePath(`/admin/bancos/${id_banco}`);
-  redirect(`/admin/bancos/${id_banco}`);
+  return {
+    error: null,
+    success: true,
+    message: "Cambios guardados.",
+    redirectTo: `/admin/bancos/${id_banco}`,
+  };
 }
 
-export async function toggleActivoBanco(id_banco: number, nuevoValor: boolean) {
+export async function toggleActivoBanco(
+  id_banco: number,
+  nuevoValor: boolean,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
-  await supabase
+  const { error } = await supabase
     .from("bancos_preguntas")
     .update({ activo: nuevoValor })
     .eq("id_banco", id_banco);
 
   revalidatePath("/admin/bancos");
   revalidatePath(`/admin/bancos/${id_banco}`);
+
+  if (error) {
+    console.error("[toggleActivoBanco]", error);
+    return { success: false, message: "No se pudo cambiar el estado." };
+  }
+
+  return {
+    success: true,
+    message: nuevoValor ? "Banco activado." : "Banco desactivado.",
+  };
 }

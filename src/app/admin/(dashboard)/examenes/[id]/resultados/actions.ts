@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { recalcularPuntaje, aprobarYNotificar } from "@/lib/exam/finalizar";
 import { emitirCertificado } from "@/lib/exam/certificados";
+import type { ActionState } from "@/lib/action-state";
 
 /**
  * Marca aprobado/desaprobado una sesión. NO envía correo — solo el botón
@@ -20,8 +21,10 @@ import { emitirCertificado } from "@/lib/exam/certificados";
 export async function marcarAprobado(
   idSesion: number,
   examId: number,
-  aprobado: boolean
-) {
+  aprobado: boolean,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
@@ -31,13 +34,15 @@ export async function marcarAprobado(
     .eq("id_sesion", idSesion)
     .single();
 
-  if (!sesion) return;
+  if (!sesion) {
+    return { success: false, message: "No se encontró la sesión." };
+  }
 
   if (!sesion.iniciado_en) {
-    console.error(
-      `[marcarAprobado] Bloqueado: la sesión ${idSesion} nunca se inició.`
-    );
-    return;
+    return {
+      success: false,
+      message: "El participante todavía no inició el examen.",
+    };
   }
 
   await supabase.from("exam_sesiones").update({ aprobado }).eq("id_sesion", idSesion);
@@ -55,6 +60,11 @@ export async function marcarAprobado(
   }
 
   revalidatePath(`/admin/examenes/${examId}/resultados`);
+
+  return {
+    success: true,
+    message: aprobado ? "Marcado como aprobado." : "Marcado como no aprobado.",
+  };
 }
 
 export async function marcarAprobadoMasivo(
@@ -69,9 +79,50 @@ export async function marcarAprobadoMasivo(
     .map((v) => Number(v))
     .filter((n) => !Number.isNaN(n));
 
+  const dummyState: ActionState = { success: true, message: null };
+  let ok = 0;
   for (const idSesion of ids) {
-    await marcarAprobado(idSesion, examId, aprobado);
+    const r = await marcarAprobado(idSesion, examId, aprobado, dummyState, formData);
+    if (r.success) ok++;
   }
+
+  return {
+    success: ok === ids.length,
+    message:
+      ids.length === 0
+        ? "No seleccionaste ningún participante."
+        : `${ok} de ${ids.length} sesiones actualizadas.`,
+  };
+}
+
+/**
+ * Confirma la aprobación masiva DESPUÉS de que el admin revisó la vista
+ * previa de folios/nombres en /resultados/revisar (los certificados se
+ * imprimen físicamente — no se aprueba en lote sin revisar antes).
+ */
+export async function confirmarAprobacionMasiva(
+  examId: number,
+  idsSesion: number[],
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const dummyState: ActionState = { success: true, message: null };
+  const dummyFormData = new FormData();
+  let ok = 0;
+
+  for (const idSesion of idsSesion) {
+    const r = await marcarAprobado(idSesion, examId, true, dummyState, dummyFormData);
+    if (r.success) ok++;
+  }
+
+  revalidatePath(`/admin/examenes/${examId}/resultados`);
+
+  return {
+    success: ok === idsSesion.length,
+    message: `${ok} de ${idsSesion.length} certificados emitidos y aprobados.`,
+  };
 }
 
 /**
@@ -79,7 +130,11 @@ export async function marcarAprobadoMasivo(
  * intentos de este examen marcados como aprobado que todavía no se les
  * haya notificado — sin importar si estaban seleccionados en la tabla.
  */
-export async function notificarAprobados(examId: number) {
+export async function notificarAprobados(
+  examId: number,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
@@ -90,11 +145,22 @@ export async function notificarAprobados(examId: number) {
     .eq("aprobado", true)
     .eq("resultado_notificado", false);
 
+  let enviados = 0;
   for (const s of sesiones ?? []) {
-    await aprobarYNotificar(supabase, s.id_sesion);
+    const r = await aprobarYNotificar(supabase, s.id_sesion);
+    if (r) enviados++;
   }
 
   revalidatePath(`/admin/examenes/${examId}/resultados`);
+
+  if (!sesiones || sesiones.length === 0) {
+    return { success: false, message: "No hay aprobados pendientes de notificar." };
+  }
+
+  return {
+    success: enviados === sesiones.length,
+    message: `${enviados} de ${sesiones.length} correos enviados.`,
+  };
 }
 
 /** Calificación manual de una respuesta de texto libre (✓/✗). */
@@ -102,8 +168,10 @@ export async function calificarRespuesta(
   idRespuesta: number,
   idSesion: number,
   examId: number,
-  esCorrecta: boolean
-) {
+  esCorrecta: boolean,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
@@ -116,21 +184,41 @@ export async function calificarRespuesta(
 
   revalidatePath(`/admin/examenes/${examId}/resultados/${idSesion}`);
   revalidatePath(`/admin/examenes/${examId}/resultados`);
+
+  return {
+    success: true,
+    message: esCorrecta ? "Respuesta marcada correcta." : "Respuesta marcada incorrecta.",
+  };
 }
 
 /** Atajo: marca correctas todas las respuestas de texto libre pendientes de esa sesión. */
-export async function marcarTodasCorrectas(idSesion: number, examId: number) {
+export async function marcarTodasCorrectas(
+  idSesion: number,
+  examId: number,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
-  await supabase
+  const { data, error } = await supabase
     .from("exam_respuestas")
     .update({ es_correcta: true, updated_at: new Date().toISOString() })
     .eq("parent_sesion", idSesion)
-    .is("es_correcta", null);
+    .is("es_correcta", null)
+    .select("id_respuesta");
 
   await recalcularPuntaje(supabase, idSesion);
 
   revalidatePath(`/admin/examenes/${examId}/resultados/${idSesion}`);
   revalidatePath(`/admin/examenes/${examId}/resultados`);
+
+  if (error) {
+    return { success: false, message: "No se pudo calificar las respuestas." };
+  }
+
+  return {
+    success: true,
+    message: `${data?.length ?? 0} respuesta(s) marcadas correctas.`,
+  };
 }

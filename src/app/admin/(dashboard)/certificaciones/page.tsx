@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
+import { AccionBoton } from "@/components/accion-boton";
 import { toggleActivoCertificacion } from "./actions";
 
 export default async function CertificacionesPage() {
@@ -56,9 +57,13 @@ export default async function CertificacionesPage() {
               {certificaciones.map((cert) => (
                 <tr key={cert.id_cert}>
                   <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900">
+                    <Link
+                      href={`/admin/certificaciones/${cert.id_cert}/certificados`}
+                      className="font-medium text-[#0d1b42] hover:underline"
+                      title="Ver participantes certificados de esta certificación"
+                    >
                       {cert.nombre}
-                    </div>
+                    </Link>
                     {cert.descripcion && (
                       <div className="max-w-md truncate text-xs text-slate-400">
                         {cert.descripcion}
@@ -85,20 +90,17 @@ export default async function CertificacionesPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-3">
-                      <form
+                      <AccionBoton
                         action={toggleActivoCertificacion.bind(
                           null,
                           cert.id_cert,
                           !cert.activo
                         )}
-                      >
-                        <button
-                          type="submit"
-                          className="text-xs font-medium text-slate-500 hover:text-slate-700"
-                        >
-                          {cert.activo ? "Desactivar" : "Activar"}
-                        </button>
-                      </form>
+                        label={cert.activo ? "Desactivar" : "Activar"}
+                        pendingLabel="…"
+                        className="text-xs font-medium text-slate-500 hover:text-slate-700"
+                        silencioso
+                      />
                       <Link
                         href={`/admin/certificaciones/${cert.id_cert}/editar`}
                         className="text-xs font-medium text-[#0d1b42] hover:underline"

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
+import { AccionBoton } from "@/components/accion-boton";
 import { notificarAprobados } from "./actions";
 import { ResultadosTable } from "./resultados-table";
 
@@ -68,15 +69,15 @@ export default async function ResultadosPage({
           >
             Exportar a Excel
           </a>
-          <form action={notificarAprobados.bind(null, examId)}>
-            <button
-              type="submit"
-              disabled={!hayAprobadosSinNotificar}
-              className="rounded-lg bg-[#0d1b42] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Notificar aprobados por correo
-            </button>
-          </form>
+          {hayAprobadosSinNotificar && (
+            <AccionBoton
+              action={notificarAprobados.bind(null, examId)}
+              label="Notificar aprobados por correo"
+              pendingLabel="Enviando…"
+              className="rounded-lg bg-[#0d1b42] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#16295e]"
+              silencioso
+            />
+          )}
         </div>
       </div>
 

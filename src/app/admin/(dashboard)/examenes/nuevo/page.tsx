@@ -7,10 +7,23 @@ export default async function NuevoExamenPage() {
   await requireAdmin();
 
   const supabase = createAdminClient();
-  const { data: certificaciones } = await supabase
-    .from("certificaciones")
-    .select("id_cert, nombre")
-    .order("nombre", { ascending: true });
+  const [{ data: certificaciones }, { data: bancosData }] = await Promise.all([
+    supabase
+      .from("certificaciones")
+      .select("id_cert, nombre")
+      .order("nombre", { ascending: true }),
+    supabase
+      .from("bancos_preguntas")
+      .select("id_banco, nombre, banco_items(id_item, activo)")
+      .eq("activo", true)
+      .order("nombre", { ascending: true }),
+  ]);
+
+  const bancos = (bancosData ?? []).map((b) => ({
+    id_banco: b.id_banco,
+    nombre: b.nombre,
+    preguntasActivas: (b.banco_items ?? []).filter((it) => it.activo).length,
+  }));
 
   return (
     <div>
@@ -26,7 +39,11 @@ export default async function NuevoExamenPage() {
           .
         </p>
       ) : (
-        <ExamenForm certificaciones={certificaciones} action={createExamen} />
+        <ExamenForm
+          certificaciones={certificaciones}
+          bancos={bancos}
+          action={createExamen}
+        />
       )}
     </div>
   );

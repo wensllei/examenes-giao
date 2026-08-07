@@ -1,7 +1,9 @@
 "use client";
 
-import { useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/components/toast/toast-context";
+import type { ActionState } from "@/lib/action-state";
 
 type Pregunta = { id_item: number; pregunta: string; tipo: string };
 type Grupo = { id_banco: number; nombre: string; preguntas: Pregunta[] };
@@ -12,6 +14,8 @@ const TIPO_LABELS: Record<string, string> = {
   texto_libre: "Texto libre",
 };
 
+const initialState: ActionState = { success: true, message: null };
+
 export function PreguntasChecklist({
   grupos,
   seleccionadas,
@@ -21,10 +25,21 @@ export function PreguntasChecklist({
   grupos: Grupo[];
   seleccionadas: Set<number>;
   autoCalificacion?: boolean;
-  action: (formData: FormData) => Promise<void>;
+  action: (prevState: ActionState, formData: FormData) => Promise<ActionState>;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
+  const { showToast } = useToast();
+  const [state, formAction, isPending] = useActionState(action, initialState);
+  const ultimo = useRef(state);
+
+  useEffect(() => {
+    if (state !== ultimo.current && state.message) {
+      showToast(state.success ? "success" : "error", state.message);
+      if (state.success) router.push("/admin/examenes");
+    }
+    ultimo.current = state;
+  }, [state, showToast, router]);
 
   function setGrupo(idBanco: number, marcar: boolean) {
     const form = formRef.current;
@@ -37,7 +52,7 @@ export function PreguntasChecklist({
   }
 
   return (
-    <form ref={formRef} action={action} className="flex flex-col gap-6">
+    <form ref={formRef} action={formAction} className="flex flex-col gap-6">
       {grupos.map((grupo) => (
         <div
           key={grupo.id_banco}
@@ -110,9 +125,10 @@ export function PreguntasChecklist({
       <div className="flex items-center gap-3">
         <button
           type="submit"
-          className="rounded-lg bg-[#0d1b42] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#16295e]"
+          disabled={isPending}
+          className="rounded-lg bg-[#0d1b42] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Guardar pool de preguntas
+          {isPending ? "Guardando…" : "Guardar pool de preguntas"}
         </button>
         <button
           type="button"

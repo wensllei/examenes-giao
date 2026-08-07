@@ -1,5 +1,6 @@
 "use client";
 
+import { AccionBoton } from "@/components/accion-boton";
 import { toggleModoPrueba, regenerarTokenPrueba } from "./actions";
 
 export function ModoPruebaPanel({
@@ -21,14 +22,13 @@ export function ModoPruebaPanel({
             token para probarlo sin afectar datos de producción.
           </p>
         </div>
-        <form action={toggleModoPrueba.bind(null, examId, !modoPrueba)}>
-          <button
-            type="submit"
-            className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
-          >
-            {modoPrueba ? "Desactivar modo prueba" : "Activar modo prueba"}
-          </button>
-        </form>
+        <AccionBoton
+          action={toggleModoPrueba.bind(null, examId, !modoPrueba)}
+          label={modoPrueba ? "Desactivar modo prueba" : "Activar modo prueba"}
+          pendingLabel="…"
+          className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
+          silencioso
+        />
       </div>
 
       {modoPrueba && tokenPrueba && (
@@ -36,14 +36,13 @@ export function ModoPruebaPanel({
           <code className="flex-1 truncate rounded-lg bg-white px-3 py-2 text-xs text-slate-700">
             {tokenPrueba}
           </code>
-          <form action={regenerarTokenPrueba.bind(null, examId)}>
-            <button
-              type="submit"
-              className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
-            >
-              Regenerar
-            </button>
-          </form>
+          <AccionBoton
+            action={regenerarTokenPrueba.bind(null, examId)}
+            label="Regenerar"
+            pendingLabel="…"
+            className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-medium text-amber-800 transition hover:bg-amber-100"
+            silencioso
+          />
         </div>
       )}
     </div>

@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fieldsFromFormData, parsePreguntaFields } from "./pregunta-schema";
+import type { ActionState, FormActionState } from "@/lib/action-state";
 
-export type PreguntaFormState = { error: string | null };
+export type PreguntaFormState = FormActionState;
 
 export async function createPregunta(
   _prevState: PreguntaFormState,
@@ -33,7 +33,12 @@ export async function createPregunta(
   }
 
   revalidatePath(`/admin/bancos/${parent_banco}`);
-  redirect(`/admin/bancos/${parent_banco}`);
+  return {
+    error: null,
+    success: true,
+    message: "Pregunta creada.",
+    redirectTo: `/admin/bancos/${parent_banco}`,
+  };
 }
 
 export async function updatePregunta(
@@ -63,21 +68,38 @@ export async function updatePregunta(
   }
 
   revalidatePath(`/admin/bancos/${parent_banco}`);
-  redirect(`/admin/bancos/${parent_banco}`);
+  return {
+    error: null,
+    success: true,
+    message: "Cambios guardados.",
+    redirectTo: `/admin/bancos/${parent_banco}`,
+  };
 }
 
 export async function toggleActivoPregunta(
   id_item: number,
   parent_banco: number,
-  nuevoValor: boolean
-) {
+  nuevoValor: boolean,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
   await requireAdmin();
 
   const supabase = createAdminClient();
-  await supabase
+  const { error } = await supabase
     .from("banco_items")
     .update({ activo: nuevoValor })
     .eq("id_item", id_item);
 
   revalidatePath(`/admin/bancos/${parent_banco}`);
+
+  if (error) {
+    console.error("[toggleActivoPregunta]", error);
+    return { success: false, message: "No se pudo cambiar el estado." };
+  }
+
+  return {
+    success: true,
+    message: nuevoValor ? "Pregunta activada." : "Pregunta desactivada.",
+  };
 }
