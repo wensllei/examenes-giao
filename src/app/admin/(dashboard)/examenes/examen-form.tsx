@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
 import { useFormToast } from "@/hooks/use-form-toast";
 import { RichTextField } from "@/components/rich-text/rich-text-field";
+import { ExamenPreview } from "./examen-preview";
 import type { ExamenFormState } from "./actions";
 
 const initialState: ExamenFormState = { error: null };
@@ -46,8 +47,37 @@ export function ExamenForm({
       ? (bancos.find((b) => b.id_banco === bancoSeleccionado)?.preguntasActivas ?? 0)
       : null;
 
+  // Estado espejo solo para la vista previa — los campos siguen siendo
+  // no controlados (defaultValue) para no complicar el submit del form.
+  const [certSeleccionada, setCertSeleccionada] = useState<number | "">(
+    examen?.parent_cert ?? ""
+  );
+  const [titulo, setTitulo] = useState(examen?.titulo ?? "");
+  const [numPreguntas, setNumPreguntas] = useState(examen?.num_preguntas ?? 10);
+  const [tiempoTotalMin, setTiempoTotalMin] = useState(examen?.tiempo_total_min ?? 60);
+  const [puntajeMin, setPuntajeMin] = useState(examen?.puntaje_min ?? 70);
+  const [certDescripcionHtml, setCertDescripcionHtml] = useState(
+    examen?.cert_descripcion ?? ""
+  );
+  const [msgInicioHtml, setMsgInicioHtml] = useState(examen?.msg_inicio ?? "");
+  const [imagenPreviewUrl, setImagenPreviewUrl] = useState<string | null>(
+    examen?.imagen_url ?? null
+  );
+
+  function onImagenChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setImagenPreviewUrl(String(reader.result));
+    reader.readAsDataURL(file);
+  }
+
+  const certNombre =
+    certificaciones.find((c) => c.id_cert === certSeleccionada)?.nombre ?? null;
+
   return (
-    <form action={formAction} className="flex max-w-2xl flex-col gap-4">
+    <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
+    <form action={formAction} className="flex w-full max-w-2xl flex-col gap-4">
       {examen && <input type="hidden" name="id_exam" value={examen.id_exam} />}
 
       <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
@@ -106,7 +136,12 @@ export function ExamenForm({
               className="h-16 w-28 rounded-lg border border-slate-200 object-cover"
             />
             <label className="flex items-center gap-2 text-xs text-slate-500">
-              <input type="checkbox" name="quitar_imagen" className="h-4 w-4 rounded border-slate-300" />
+              <input
+                type="checkbox"
+                name="quitar_imagen"
+                onChange={(e) => setImagenPreviewUrl(e.target.checked ? null : examen.imagen_url)}
+                className="h-4 w-4 rounded border-slate-300"
+              />
               Quitar imagen actual
             </label>
           </div>
@@ -116,6 +151,7 @@ export function ExamenForm({
           name="imagen"
           type="file"
           accept="image/*"
+          onChange={onImagenChange}
           className="text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
         />
         <p className="text-xs text-slate-400">
@@ -133,6 +169,7 @@ export function ExamenForm({
           name="parent_cert"
           required
           defaultValue={examen?.parent_cert ?? ""}
+          onChange={(e) => setCertSeleccionada(Number(e.target.value))}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
         >
           <option value="" disabled>
@@ -203,6 +240,7 @@ export function ExamenForm({
           type="text"
           required
           defaultValue={examen?.titulo}
+          onChange={(e) => setTitulo(e.target.value)}
           placeholder="Examen de certificación — Auditor Interno ISO 37001"
           className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
         />
@@ -255,6 +293,7 @@ export function ExamenForm({
             min={1}
             required
             defaultValue={examen?.num_preguntas ?? 10}
+            onChange={(e) => setNumPreguntas(Number(e.target.value) || 0)}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
         </div>
@@ -272,6 +311,7 @@ export function ExamenForm({
             min={1}
             required
             defaultValue={examen?.tiempo_total_min ?? 60}
+            onChange={(e) => setTiempoTotalMin(Number(e.target.value) || 0)}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
         </div>
@@ -291,6 +331,7 @@ export function ExamenForm({
             step="0.01"
             required
             defaultValue={examen?.puntaje_min ?? 70}
+            onChange={(e) => setPuntajeMin(Number(e.target.value) || 0)}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
         </div>
@@ -367,14 +408,22 @@ export function ExamenForm({
         >
           Descripción pública de la certificación
         </label>
-        <RichTextField name="cert_descripcion" defaultValue={examen?.cert_descripcion} />
+        <RichTextField
+          name="cert_descripcion"
+          defaultValue={examen?.cert_descripcion}
+          onHtmlChange={setCertDescripcionHtml}
+        />
       </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="msg_inicio" className="text-sm font-medium text-slate-700">
           Mensaje de instrucciones (antes de iniciar)
         </label>
-        <RichTextField name="msg_inicio" defaultValue={examen?.msg_inicio} />
+        <RichTextField
+          name="msg_inicio"
+          defaultValue={examen?.msg_inicio}
+          onHtmlChange={setMsgInicioHtml}
+        />
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -406,5 +455,19 @@ export function ExamenForm({
         </Link>
       </div>
     </form>
+
+    <div className="w-full lg:sticky lg:top-6 lg:w-[420px] lg:shrink-0">
+      <ExamenPreview
+        certNombre={certNombre}
+        titulo={titulo}
+        certDescripcion={certDescripcionHtml}
+        imagenUrl={imagenPreviewUrl}
+        numPreguntas={numPreguntas}
+        tiempoTotalMin={tiempoTotalMin}
+        puntajeMin={puntajeMin}
+        msgInicio={msgInicioHtml}
+      />
+    </div>
+    </div>
   );
 }
