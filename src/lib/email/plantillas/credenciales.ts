@@ -11,6 +11,14 @@ export function credencialesHtml(params: {
   const { nombre, tituloExamen, certNombre, fechaInicio, fechaFin, email, password, examLoginUrl } =
     params;
 
+  // Gmail (y otros clientes) auto-detectan texto con forma de correo y lo
+  // convierten en un link azul-subrayado con SU propio estilo, ignorando el
+  // color blanco que le pusimos — rompe la caja oscura de credenciales (se
+  // ve tal cual en el screenshot que mandó el usuario). Se inserta un
+  // espacio de ancho cero (&#8203;) junto al "@" para que el patrón de
+  // detección no lo reconozca como correo; visualmente no se nota nada.
+  const emailSinAutolink = email.replace("@", "&#8203;@&#8203;");
+
   const rangoFechas = `${new Date(fechaInicio).toLocaleString("es-MX", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -53,7 +61,7 @@ export function credencialesHtml(params: {
                   <tr>
                     <td style="padding:20px;text-align:center;">
                       <p style="margin:0 0 4px;font-size:13px;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.05em;">Usuario</p>
-                      <p style="margin:0 0 16px;font-size:16px;color:#ffffff;font-weight:bold;">${email}</p>
+                      <p style="margin:0 0 16px;font-size:16px;color:#ffffff;font-weight:bold;">${emailSinAutolink}</p>
                       <p style="margin:0 0 4px;font-size:13px;color:#cbd5e1;text-transform:uppercase;letter-spacing:0.05em;">Contraseña</p>
                       <p style="margin:0;font-size:20px;color:#ffffff;font-weight:bold;letter-spacing:0.05em;">${password}</p>
                     </td>
