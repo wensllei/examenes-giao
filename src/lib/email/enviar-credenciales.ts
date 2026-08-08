@@ -11,7 +11,11 @@ export async function enviarCredencialesExamen(params: {
   idExam: number;
   password: string;
 }) {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  // APP_URL (sin prefijo NEXT_PUBLIC_ porque solo se usa en este código de
+  // servidor) — se mantiene NEXT_PUBLIC_APP_URL como alterno por si quedó
+  // configurada así en Vercel de una versión anterior.
+  const appUrl =
+    process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const examLoginUrl = `${appUrl}/examen/login?exam=${params.idExam}`;
 
   const transporter = createTransporter();

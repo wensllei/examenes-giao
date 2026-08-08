@@ -301,8 +301,12 @@ export async function reenviarCredenciales(
  * de generarCredenciales, que reutiliza una sin iniciar si ya existe) — para
  * cuando el participante reporta un error/problema y necesita repetir.
  *
- * Mantiene la MISMA contraseña de su primer intento (no genera una nueva) —
- * así el participante no tiene que aprender credenciales distintas cada vez.
+ * Genera una contraseña NUEVA para este intento (antes reutilizaba la del
+ * primer intento, lo que dejaba dos sesiones con el mismo email+password
+ * para el mismo examen y rompía el login: la consulta esperaba una sola
+ * fila y al encontrar dos fallaba con "Correo o contraseña incorrectos.").
+ * El correo que se envía siempre trae la contraseña de ESTE intento, que
+ * pasa a ser la vigente.
  */
 export async function crearNuevoIntento(
   id_participante: number,
@@ -322,15 +326,7 @@ export async function crearNuevoIntento(
     return { success: false, message: "No se encontró el participante." };
   }
 
-  const { data: primeraSesion } = await supabase
-    .from("exam_sesiones")
-    .select("password_exam")
-    .eq("parent_part", id_participante)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  const password = primeraSesion?.password_exam ?? generarPassword();
+  const password = generarPassword();
   const { data: sesion, error } = await supabase
     .from("exam_sesiones")
     .insert({

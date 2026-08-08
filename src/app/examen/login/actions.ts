@@ -22,14 +22,21 @@ export async function loginExamen(
   }
 
   const supabase = createAdminClient();
-  const { data: sesion } = await supabase
+  // Nota: no se usa .maybeSingle() a propósito — si por datos viejos hay más
+  // de una sesión con el mismo email+password (ej. antes de este fix, un
+  // "nuevo intento" reutilizaba la contraseña original), .maybeSingle()
+  // lanza error de "múltiples filas" y el login falla con un mensaje
+  // confuso. Se toma la sesión más reciente.
+  const { data: sesiones } = await supabase
     .from("exam_sesiones")
     .select("*")
     .eq("parent_exam", idExam)
     .ilike("email_cli", email)
     .eq("password_exam", password)
-    .maybeSingle();
+    .order("created_at", { ascending: false })
+    .limit(1);
 
+  const sesion = sesiones?.[0];
   if (!sesion) {
     return { error: "Correo o contraseña incorrectos." };
   }
