@@ -9,6 +9,7 @@ export async function enviarCredencialesExamen(params: {
   fechaInicio: string;
   fechaFin: string;
   idExam: number;
+  idSesion: number;
   password: string;
 }) {
   // APP_URL (sin prefijo NEXT_PUBLIC_ porque solo se usa en este código de
@@ -17,6 +18,7 @@ export async function enviarCredencialesExamen(params: {
   const appUrl =
     process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const examLoginUrl = `${appUrl}/examen/login?exam=${params.idExam}`;
+  const pixelUrl = `${appUrl}/api/email/pixel/${params.idSesion}`;
 
   const transporter = createTransporter();
 
@@ -37,6 +39,7 @@ export async function enviarCredencialesExamen(params: {
       email: params.to,
       password: params.password,
       examLoginUrl,
+      pixelUrl,
     }),
   });
 }

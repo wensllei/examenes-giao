@@ -100,12 +100,13 @@ export async function enviarCredencialesSiAplica(
       fechaInicio: examen.fecha_inicio,
       fechaFin: examen.fecha_fin,
       idExam: params.parentExam,
+      idSesion: params.idSesion,
       password: params.password,
     });
 
     await supabase
       .from("exam_sesiones")
-      .update({ email_enviado: true })
+      .update({ email_enviado: true, email_enviado_en: new Date().toISOString() })
       .eq("id_sesion", params.idSesion);
 
     return { ok: true };

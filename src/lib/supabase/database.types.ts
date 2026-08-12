@@ -314,6 +314,9 @@ export type Database = {
           created_at: string
           email_cli: string
           email_enviado: boolean
+          email_enviado_en: string | null
+          email_visto_en: string | null
+          email_visto_count: number
           id_sesion: number
           iniciado_en: string | null
           parent_exam: number
@@ -332,6 +335,9 @@ export type Database = {
           created_at?: string
           email_cli: string
           email_enviado?: boolean
+          email_enviado_en?: string | null
+          email_visto_en?: string | null
+          email_visto_count?: number
           id_sesion?: never
           iniciado_en?: string | null
           parent_exam: number
@@ -350,6 +356,9 @@ export type Database = {
           created_at?: string
           email_cli?: string
           email_enviado?: boolean
+          email_enviado_en?: string | null
+          email_visto_en?: string | null
+          email_visto_count?: number
           id_sesion?: never
           iniciado_en?: string | null
           parent_exam?: number

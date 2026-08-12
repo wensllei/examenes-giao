@@ -18,6 +18,14 @@ const ESTADO_PAGO_LABELS: Record<string, string> = {
   fallido: "Fallido",
 };
 
+function formatoFecha(iso: string | null): string | null {
+  if (!iso) return null;
+  return new Date(iso).toLocaleString("es-MX", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 const ESTADO_PAGO_STYLES: Record<string, string> = {
   pagado: "bg-emerald-50 text-emerald-700",
   pendiente: "bg-amber-50 text-amber-700",
@@ -44,7 +52,7 @@ export default async function ParticipantesPage({
   const { data: participantes } = await supabase
     .from("participantes")
     .select(
-      "*, exam_sesiones(id_sesion, password_exam, completado, puntaje, aprobado, iniciado_en, email_enviado, created_at)"
+      "*, exam_sesiones(id_sesion, password_exam, completado, puntaje, aprobado, iniciado_en, email_enviado, email_enviado_en, email_visto_en, created_at)"
     )
     .eq("parent_exam", examId)
     .order("created_at", { ascending: false })
@@ -195,7 +203,7 @@ export default async function ParticipantesPage({
                               </span>
                             )}
                           </div>
-                          <div className="mt-1 flex items-center gap-2">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             <span
                               className={
                                 ultimaSesion.email_enviado
@@ -204,9 +212,29 @@ export default async function ParticipantesPage({
                               }
                             >
                               {ultimaSesion.email_enviado
-                                ? "✓ correo enviado"
+                                ? `✓ correo enviado${
+                                    formatoFecha(ultimaSesion.email_enviado_en)
+                                      ? ` (${formatoFecha(ultimaSesion.email_enviado_en)})`
+                                      : ""
+                                  }`
                                 : "correo no enviado"}
                             </span>
+                            {ultimaSesion.email_enviado && (
+                              <span
+                                className={
+                                  ultimaSesion.email_visto_en
+                                    ? "text-emerald-600"
+                                    : "text-slate-400"
+                                }
+                                title="Detectado por un pixel de seguimiento — orientativo, no 100% infalible."
+                              >
+                                {ultimaSesion.email_visto_en
+                                  ? `· visto ${formatoFecha(ultimaSesion.email_visto_en)}`
+                                  : "· sin abrir aún"}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 flex items-center gap-2">
                             <AccionBoton
                               action={reenviarCredenciales.bind(
                                 null,

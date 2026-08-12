@@ -7,9 +7,19 @@ export function credencialesHtml(params: {
   email: string;
   password: string;
   examLoginUrl: string;
+  pixelUrl: string;
 }) {
-  const { nombre, tituloExamen, certNombre, fechaInicio, fechaFin, email, password, examLoginUrl } =
-    params;
+  const {
+    nombre,
+    tituloExamen,
+    certNombre,
+    fechaInicio,
+    fechaFin,
+    email,
+    password,
+    examLoginUrl,
+    pixelUrl,
+  } = params;
 
   // Gmail (y otros clientes) auto-detectan texto con forma de correo y lo
   // convierten en un link azul-subrayado con SU propio estilo, ignorando el
@@ -88,6 +98,7 @@ export function credencialesHtml(params: {
         </td>
       </tr>
     </table>
+    <img src="${pixelUrl}" width="1" height="1" alt="" style="display:block;border:0;" />
   </body>
 </html>`;
 }
