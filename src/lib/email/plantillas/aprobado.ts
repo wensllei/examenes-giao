@@ -9,6 +9,7 @@ export function aprobadoHtml(params: {
 
   const vigencia = new Date(fechaVigencia).toLocaleDateString("es-MX", {
     dateStyle: "long",
+    timeZone: "America/Mexico_City",
   });
 
   return `<!doctype html>

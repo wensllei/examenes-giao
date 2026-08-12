@@ -41,7 +41,9 @@ export async function GET(
       filas.push({
         participante: s.participantes?.nombre ?? "",
         email: s.email_cli,
-        intento: new Date(s.created_at).toLocaleString("es-MX"),
+        intento: new Date(s.created_at).toLocaleString("es-MX", {
+          timeZone: "America/Mexico_City",
+        }),
         estado: s.completado ? "Completado" : "Sin completar",
         pregunta: "",
         tipo: "",
@@ -59,7 +61,9 @@ export async function GET(
       filas.push({
         participante: s.participantes?.nombre ?? "",
         email: s.email_cli,
-        intento: new Date(s.created_at).toLocaleString("es-MX"),
+        intento: new Date(s.created_at).toLocaleString("es-MX", {
+          timeZone: "America/Mexico_City",
+        }),
         estado: s.completado ? "Completado" : "Sin completar",
         pregunta: item?.pregunta ?? "",
         tipo: item ? (TIPO_LABELS[item.tipo] ?? item.tipo) : "",

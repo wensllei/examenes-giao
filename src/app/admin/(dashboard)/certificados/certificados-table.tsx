@@ -9,7 +9,10 @@ export type { FilaCertificado };
 
 function formatFecha(iso: string | null) {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("es-MX", { dateStyle: "medium" });
+  return new Date(iso).toLocaleDateString("es-MX", {
+    dateStyle: "medium",
+    timeZone: "America/Mexico_City",
+  });
 }
 
 function estaVencido(vigencia: string | null): boolean {

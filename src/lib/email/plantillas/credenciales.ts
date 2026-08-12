@@ -29,13 +29,14 @@ export function credencialesHtml(params: {
   // detección no lo reconozca como correo; visualmente no se nota nada.
   const emailSinAutolink = email.replace("@", "&#8203;@&#8203;");
 
-  const rangoFechas = `${new Date(fechaInicio).toLocaleString("es-MX", {
+  const opcionesFecha: Intl.DateTimeFormatOptions = {
     dateStyle: "medium",
     timeStyle: "short",
-  })} — ${new Date(fechaFin).toLocaleString("es-MX", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  })}`;
+    timeZone: "America/Mexico_City",
+  };
+  const rangoFechas = `${new Date(fechaInicio).toLocaleString("es-MX", opcionesFecha)} — ${new Date(
+    fechaFin
+  ).toLocaleString("es-MX", opcionesFecha)}`;
 
   return `<!doctype html>
 <html lang="es">

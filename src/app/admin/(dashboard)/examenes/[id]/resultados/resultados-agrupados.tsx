@@ -32,6 +32,7 @@ function formatFecha(iso: string | null) {
   return new Date(iso).toLocaleString("es-MX", {
     dateStyle: "short",
     timeStyle: "short",
+    timeZone: "America/Mexico_City",
   });
 }
 

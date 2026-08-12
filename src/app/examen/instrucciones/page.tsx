@@ -104,6 +104,7 @@ export default async function InstruccionesPage() {
             {new Date(examen.fecha_inicio).toLocaleString("es-MX", {
               dateStyle: "medium",
               timeStyle: "short",
+              timeZone: "America/Mexico_City",
             })}
             .
           </p>
