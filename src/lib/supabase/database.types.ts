@@ -226,6 +226,172 @@ export type Database = {
           },
         ]
       }
+      encuestas: {
+        Row: {
+          activa: boolean
+          created_at: string
+          descripcion: string | null
+          fecha_fin: string | null
+          fecha_inicio: string | null
+          id_encuesta: number
+          mensaje_fin: string | null
+          slug: string
+          titulo: string
+        }
+        Insert: {
+          activa?: boolean
+          created_at?: string
+          descripcion?: string | null
+          fecha_fin?: string | null
+          fecha_inicio?: string | null
+          id_encuesta?: never
+          mensaje_fin?: string | null
+          slug: string
+          titulo: string
+        }
+        Update: {
+          activa?: boolean
+          created_at?: string
+          descripcion?: string | null
+          fecha_fin?: string | null
+          fecha_inicio?: string | null
+          id_encuesta?: never
+          mensaje_fin?: string | null
+          slug?: string
+          titulo?: string
+        }
+        Relationships: []
+      }
+      encuesta_preguntas: {
+        Row: {
+          activa: boolean
+          created_at: string
+          escala_max: number | null
+          id_pregunta: number
+          imagen_url: string | null
+          opciones: Json | null
+          orden: number
+          parent_encuesta: number
+          requerida: boolean
+          texto: string
+          tipo: string
+        }
+        Insert: {
+          activa?: boolean
+          created_at?: string
+          escala_max?: number | null
+          id_pregunta?: never
+          imagen_url?: string | null
+          opciones?: Json | null
+          orden?: number
+          parent_encuesta: number
+          requerida?: boolean
+          texto: string
+          tipo: string
+        }
+        Update: {
+          activa?: boolean
+          created_at?: string
+          escala_max?: number | null
+          id_pregunta?: never
+          imagen_url?: string | null
+          opciones?: Json | null
+          orden?: number
+          parent_encuesta?: number
+          requerida?: boolean
+          texto?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "encuesta_preguntas_parent_encuesta_fkey"
+            columns: ["parent_encuesta"]
+            isOneToOne: false
+            referencedRelation: "encuestas"
+            referencedColumns: ["id_encuesta"]
+          },
+        ]
+      }
+      encuesta_sesiones: {
+        Row: {
+          completado_en: string | null
+          created_at: string
+          id_sesion: number
+          iniciado_en: string
+          parent_encuesta: number
+        }
+        Insert: {
+          completado_en?: string | null
+          created_at?: string
+          id_sesion?: never
+          iniciado_en?: string
+          parent_encuesta: number
+        }
+        Update: {
+          completado_en?: string | null
+          created_at?: string
+          id_sesion?: never
+          iniciado_en?: string
+          parent_encuesta?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "encuesta_sesiones_parent_encuesta_fkey"
+            columns: ["parent_encuesta"]
+            isOneToOne: false
+            referencedRelation: "encuestas"
+            referencedColumns: ["id_encuesta"]
+          },
+        ]
+      }
+      encuesta_respuestas: {
+        Row: {
+          created_at: string
+          id_respuesta: number
+          parent_pregunta: number
+          parent_sesion: number
+          respuesta_escala: number | null
+          respuesta_imagen_url: string | null
+          respuesta_opcion: string | null
+          respuesta_texto: string | null
+        }
+        Insert: {
+          created_at?: string
+          id_respuesta?: never
+          parent_pregunta: number
+          parent_sesion: number
+          respuesta_escala?: number | null
+          respuesta_imagen_url?: string | null
+          respuesta_opcion?: string | null
+          respuesta_texto?: string | null
+        }
+        Update: {
+          created_at?: string
+          id_respuesta?: never
+          parent_pregunta?: number
+          parent_sesion?: number
+          respuesta_escala?: number | null
+          respuesta_imagen_url?: string | null
+          respuesta_opcion?: string | null
+          respuesta_texto?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "encuesta_respuestas_parent_pregunta_fkey"
+            columns: ["parent_pregunta"]
+            isOneToOne: false
+            referencedRelation: "encuesta_preguntas"
+            referencedColumns: ["id_pregunta"]
+          },
+          {
+            foreignKeyName: "encuesta_respuestas_parent_sesion_fkey"
+            columns: ["parent_sesion"]
+            isOneToOne: false
+            referencedRelation: "encuesta_sesiones"
+            referencedColumns: ["id_sesion"]
+          },
+        ]
+      }
       exam_items: {
         Row: {
           created_at: string

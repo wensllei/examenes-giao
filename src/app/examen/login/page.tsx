@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LoginForm } from "./login-form";
 
@@ -22,49 +21,19 @@ export default async function ExamenLoginPage({
   const { exam, token_prueba } = await searchParams;
   const supabase = createAdminClient();
 
+  // Sin id de examen en la URL no se muestra ningún directorio/listado
+  // público — cada participante real llega por el link con ?exam=ID que le
+  // manda su correo de credenciales. Un listado abierto exponía el nombre
+  // de TODOS los exámenes activos (de cualquier cliente/cohorte) a
+  // cualquier visitante anónimo, incluyendo a alguien que acaba de terminar
+  // el suyo y le da "Salir".
   if (!exam) {
-    const { data: examenesData } = await supabase
-      .from("examenes")
-      .select("id_exam, titulo, fecha_fin, certificaciones(nombre)")
-      .eq("activo", true)
-      .eq("modo_prueba", false)
-      .order("fecha_inicio", { ascending: true });
-
-    // No listar exámenes cuya ventana ya cerró — verlos en la lista invita
-    // a entrar a algo que de todos modos va a rechazar.
-    const ahoraLista = new Date();
-    const examenes = (examenesData ?? []).filter(
-      (e) => new Date(e.fecha_fin) >= ahoraLista
-    );
-
     return (
       <Shell>
-        <h1 className="mb-6 text-center text-lg font-semibold text-slate-900">
-          Exámenes disponibles
-        </h1>
-        {!examenes || examenes.length === 0 ? (
-          <p className="text-center text-sm text-slate-500">
-            No hay exámenes disponibles por el momento.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {examenes.map((e) => (
-              <li key={e.id_exam}>
-                <Link
-                  href={`/examen/login?exam=${e.id_exam}`}
-                  className="block rounded-lg border border-slate-200 px-4 py-3 text-sm transition hover:border-[#0d1b42] hover:bg-slate-50"
-                >
-                  <div className="font-medium text-slate-900">{e.titulo}</div>
-                  {e.certificaciones?.nombre && (
-                    <div className="text-xs text-slate-400">
-                      {e.certificaciones.nombre}
-                    </div>
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
+        <p className="text-center text-sm text-slate-500">
+          Para acceder a tu evaluación, usa el link que recibiste por correo
+          electrónico.
+        </p>
       </Shell>
     );
   }
