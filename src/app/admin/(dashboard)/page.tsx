@@ -18,6 +18,12 @@ const secciones = [
       "Configuración, ventana de disponibilidad y pool de preguntas. Entra a un examen para ver sus participantes, credenciales y resultados.",
     href: "/admin/examenes",
   },
+  {
+    nombre: "Encuestas",
+    descripcion:
+      "Encuestas de satisfacción/servicio con link público y respuestas anónimas. Preguntas de texto, opción múltiple, escala, sí/no o imagen.",
+    href: "/admin/encuestas",
+  },
 ];
 
 export default function AdminHomePage() {
