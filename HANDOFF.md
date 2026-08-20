@@ -667,6 +667,108 @@ service_role como ahora). **No tocar nada de esto sin que el usuario lo pida
 explícitamente** — por ahora es solo la dirección a largo plazo, el sistema
 sigue siendo de un solo cliente (INACIEP).
 
+Ver también un repo aparte ya creado para explorar esto como producto:
+`wensllei/evalua-saas` (privado, vacío por ahora — directorio local
+`~/Desktop/evalua-saas`). Decisión tomada el 2026-08-11: el pivote a SaaS
+multi-tenant se construye ahí, NO en `examenes-giao`, precisamente porque
+`examenes-giao` es un sistema de un solo cliente en producción real y no se
+debe arriesgar mientras se experimenta con la reescritura multi-tenant.
+
+## 18. Módulo de encuestas, fixes de producción y visión de plataforma de cursos (2026-08-08 a 2026-08-13)
+
+**Módulo de encuestas (`/admin/encuestas`, público en `/encuesta/[slug]`):**
+- Independiente del motor de exámenes — tablas propias `encuestas`,
+  `encuesta_preguntas`, `encuesta_sesiones`, `encuesta_respuestas`
+  (migraciones `0013`, `0014`).
+- Acceso público **sin login**: cada encuesta tiene un slug aleatorio
+  (`randomBytes(6).toString("base64url")`) que arma su URL — "Regenerar
+  link" invalida el anterior. Respuestas **anónimas** (sin tabla de
+  participantes, solo `encuesta_sesiones` con cookie firmada propia,
+  `src/lib/encuestas/session-cookie.ts`, separada de la del examen).
+- 5 tipos de pregunta: texto libre, opción múltiple, escala (1-5 o 1-10),
+  sí/no, e **imagen** (el encuestado sube una foto como respuesta). Cada
+  pregunta también admite una imagen propia que adjunta el admin (ej. "¿qué
+  opinas de este empaque?").
+- Formulario de respuesta de **una sola página** (todas las preguntas
+  juntas, sin paginar como en exámenes) — decisión deliberada por
+  simplicidad, es el patrón típico de encuestas.
+- Ventana de disponibilidad opcional (`fecha_inicio`/`fecha_fin`, a
+  diferencia del examen donde es obligatoria — una encuesta sin fechas
+  queda abierta indefinidamente).
+- Resultados agregados en `/admin/encuestas/[id]/resultados`: barras de
+  conteo (opción múltiple/sí-no), promedio (escala), lista de texto libre,
+  galería de miniaturas (imagen).
+
+**Fixes de producción encontrados con uso real:**
+- **Body size limit de Server Actions**: Next.js limita a 1MB por defecto;
+  cualquier subida de imagen (examen, pregunta de encuesta, respuesta tipo
+  imagen) con una foto de celular normal fallaba con
+  `Error: Body exceeded 1 MB limit.`. Subido a 10mb en `next.config.ts`
+  (`experimental.serverActions.bodySizeLimit`).
+- **Zona horaria**: todas las fechas se formateaban en el servidor sin
+  `timeZone` explícito — Vercel corre en UTC, así que se veían horas
+  desfasadas respecto a México. Se agregó `timeZone: "America/Mexico_City"`
+  en las 9 vistas/plantillas que formatean fechas (exámenes, participantes,
+  resultados, certificados, exportaciones a Excel, correos).
+- **Seguimiento del correo de credenciales**: `exam_sesiones` ganó
+  `email_enviado_en` (fecha real de envío) y `email_visto_en`/
+  `email_visto_count` (pixel de seguimiento 1x1 en
+  `/api/email/pixel/[idSesion]`, migración `0012`) — aproximado, no es
+  confirmación de entrega real (eso requeriría migrar de SMTP propio a un
+  proveedor transaccional con webhooks, ver nota en la conversación).
+- **Gmail autolinkeaba el correo** en la caja de credenciales (texto azul
+  subrayado rompiendo el diseño oscuro) — se inserta `&#8203;` junto al `@`
+  para que el patrón de detección de Gmail no lo reconozca como email.
+- **Directorio público de exámenes eliminado**: `/examen/login` sin
+  `?exam=ID` listaba TODOS los exámenes activos a cualquier visitante
+  anónimo — incluía exámenes de prueba y, más grave, exponía el catálogo
+  completo (útil para un participante real que ya terminó el suyo y no
+  debería ver otros exámenes/cohortes). Ahora sin `?exam=ID` solo muestra un
+  mensaje pidiendo el link del correo.
+- **Contraseña duplicada en "nuevo intento"**: reutilizaba la contraseña del
+  primer intento en vez de generar una nueva, lo que dejaba dos sesiones con
+  el mismo email+password y rompía el login (`.maybeSingle()` fallaba al
+  encontrar dos filas). Ahora genera una contraseña nueva por intento.
+- **iCloud sigue siendo un riesgo recurrente**: además de los archivos
+  duplicados `"nombre 2.ext"` (conflictos de sync), esta vez iCloud
+  **evictó binarios nativos** de `node_modules` (`lightningcss`,
+  `@next/swc-darwin-x64`), dejando placeholders `.icloud` — rompía el build
+  con errores de módulos no encontrados que no tenían nada que ver con el
+  código. Se resuelve con `rm -rf node_modules && npm install`. Sigue
+  pendiente decidir si mover el proyecto fuera de `~/Desktop` o desactivar
+  "Optimizar almacenamiento" de iCloud para esta carpeta.
+
+### Pendiente: plataforma de cursos (diapositivas/video) — visión a futuro, NO empezado
+
+**Petición del usuario (2026-08-13):** que la plataforma permita subir un
+curso en diapositivas o video para que la comunidad de participantes lo vea
+— es decir, pasar de "exámenes/encuestas puntuales" a un componente de
+**LMS con contenido bajo demanda y usuarios recurrentes conectados**.
+
+Esto cambia supuestos de arquitectura de fondo que hoy están optimizados
+para el caso contrario (sesiones cortas, anónimas o de un solo uso). Cuadro
+comparativo:
+
+| Dimensión | Hoy (exámenes/encuestas) | Plataforma de cursos (video/diapositivas) |
+|---|---|---|
+| **Patrón de uso** | Sesión corta, una sola vez por examen/encuesta (minutos) | Sesión recurrente, el mismo usuario vuelve varias veces a ver contenido (horas acumuladas) |
+| **Identidad** | Credenciales de un solo uso por examen (email+password generados), o totalmente anónimo (encuestas) | Requiere **cuenta persistente real** (signup/login, "mis cursos", progreso guardado) — no existe hoy |
+| **Concurrencia** | Baja — decenas de personas presentando un examen en una ventana de días | Alta y sostenida — cientos/miles viendo video al mismo tiempo o en cualquier momento |
+| **Tamaño de contenido** | KB-MB (preguntas de texto, imágenes sueltas) | GB (video) — cambia todo el modelo de almacenamiento/entrega |
+| **Almacenamiento actual** | Supabase Storage (bucket público, `examenes-imagenes`/`encuestas-imagenes`) — perfecto para imágenes chicas | Supabase Storage **no está pensado para servir video a escala** (sin streaming adaptivo, cobra egress por GB) |
+| **Entrega de contenido** | Descarga directa de imagen/PDF vía CDN de Supabase | Necesita **streaming real** (HLS/DASH) vía un servicio dedicado (Mux, Cloudflare Stream, Bunny Stream) o al menos CDN de video — servir un `.mp4` gigante directo revienta timeouts y ancho de banda |
+| **Base de datos** | Pocas conexiones concurrentes, queries puntuales | Progreso por usuario/lección, marcas de "visto", posiblemente comentarios — más escritura constante, requiere pooling (Supabase ya lo maneja, pero hay que dimensionar el plan) |
+| **Hosting (Vercel)** | Funciones serverless cortas, encajan bien con el plan actual | Sigue funcionando para la app/API, pero el video **nunca debe pasar por las funciones de Vercel** (limita tamaño de respuesta y cobra por duración de ejecución) — el video vive en el servicio de streaming, la app solo orquesta permisos/progreso |
+| **Costos** | Bajos, predecibles (Supabase Free/Pro + Vercel Hobby/Pro alcanzan hoy) | Suben de orden de magnitud: almacenamiento de video + ancho de banda de streaming son el costo dominante, no la base de datos |
+| **Complejidad** | Moderada (lo que ya existe) | Alta: nuevo módulo de cursos/lecciones, reproductor de video, tracking de progreso, sistema de cuentas real, y decidir si esto vive en `examenes-giao` o en el pivote multi-tenant (`evalua-saas`) |
+
+**No se ha decidido nada todavía** — ni el proveedor de video, ni si esto se
+construye sobre `examenes-giao` (agregando cuentas de usuario reales, algo
+que hoy no existe) o directamente sobre `evalua-saas` (que de por sí ya
+apunta a ser multi-tenant y con más módulos tipo Easy LMS). **No tocar nada
+de esto sin que el usuario lo pida explícitamente** — es visión a largo
+plazo, documentada aquí para no perderla.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
@@ -691,3 +793,8 @@ sigue siendo de un solo cliente (INACIEP).
 11. **Nuevo (2026-08-07):** sistema multi-tenant a futuro, inspirado en
     easy-lms.com — ver sección 17, "Pendiente: sistema multi-tenant". Solo
     visión a largo plazo, no empezar sin que el usuario lo pida.
+12. ~~Módulo de encuestas (link público, respuestas anónimas, 5 tipos de
+    pregunta)~~ **Hecho (2026-08-13)** — ver sección 18.
+13. **Nuevo (2026-08-13):** plataforma de cursos (diapositivas/video) a
+    futuro — ver sección 18, "Pendiente: plataforma de cursos". Solo visión
+    a largo plazo, no empezar sin que el usuario lo pida.
