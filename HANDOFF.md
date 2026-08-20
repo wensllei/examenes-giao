@@ -769,6 +769,36 @@ apunta a ser multi-tenant y con más módulos tipo Easy LMS). **No tocar nada
 de esto sin que el usuario lo pida explícitamente** — es visión a largo
 plazo, documentada aquí para no perderla.
 
+**Actualizaciones de planes/servicios — solo el día que se decida avanzar,
+no antes:**
+
+Mientras el sistema siga siendo exámenes + encuestas puntuales (lo actual),
+el plan gratuito/básico de Vercel y Supabase alcanza sin problema — no hay
+nada que contratar por esto todavía. Cuando arranque el módulo de cursos, en
+este orden:
+
+1. **Servicio de video (el gasto nuevo más grande, y el primero a contratar)**
+   — no se puede improvisar con Supabase Storage. Opciones: **Mux** o
+   **Cloudflare Stream** (más simples de integrar, cobran por minuto
+   almacenado + reproducido, sin plan fijo), o **Bunny Stream** (más barato,
+   buen soporte HLS). Es una cuenta/factura aparte de Vercel/Supabase.
+2. **Supabase: Free → Pro (~$25 USD/mes)** — el plan Free pausa el proyecto
+   por inactividad, limita conexiones a la DB y el egress/almacenamiento.
+   Se vuelve necesario en cuanto haya cuentas de usuario reales con
+   progreso guardado.
+3. **Vercel: evaluar Pro (~$20 USD/mes) solo si el tráfico lo justifica** —
+   Hobby sigue sirviendo para la app/API mientras el video vive en el
+   servicio de streaming (nunca en funciones de Vercel). Se decide con datos
+   de uso real, no de antemano.
+4. **Lo que no es un plan que se contrata sino desarrollo**: el sistema de
+   cuentas de usuario persistentes (signup/login/"mis cursos") no existe
+   hoy — sin eso, ningún plan de infraestructura resuelve nada.
+
+Recomendación de orden: validar primero con un puñado de videos reales en el
+nivel gratuito/de prueba de Mux o Cloudflare Stream, para conocer el costo
+real por video, antes de mover Supabase a Pro y comprometerse con planes
+pagos en cascada.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
