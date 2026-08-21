@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { AccionBoton } from "@/components/accion-boton";
+import { ScrollReveal } from "@/components/scroll-reveal";
 import { toggleActivoBanco, eliminarBanco } from "./actions";
 
 export default async function BancosPage() {
@@ -51,6 +52,7 @@ export default async function BancosPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              <ScrollReveal variant="tr" colSpan={4}>
               {bancos.map((banco) => (
                 <tr key={banco.id_banco}>
                   <td className="px-4 py-3">
@@ -106,6 +108,7 @@ export default async function BancosPage() {
                   </td>
                 </tr>
               ))}
+              </ScrollReveal>
             </tbody>
           </table>
         </div>

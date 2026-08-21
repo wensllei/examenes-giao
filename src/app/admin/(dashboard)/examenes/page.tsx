@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { AccionBoton } from "@/components/accion-boton";
+import { ScrollReveal } from "@/components/scroll-reveal";
 import { toggleActivoExamen, eliminarExamen } from "./actions";
 
 function formatFecha(iso: string) {
@@ -47,6 +48,7 @@ export default async function ExamenesPage() {
         </div>
       ) : (
         <div className="flex flex-col gap-3">
+          <ScrollReveal>
           {examenes.map((exam) => {
             const poolSize = exam.exam_items?.[0]?.count ?? 0;
             const poolInsuficiente = poolSize < exam.num_preguntas;
@@ -150,6 +152,7 @@ export default async function ExamenesPage() {
               </div>
             );
           })}
+          </ScrollReveal>
         </div>
       )}
     </div>

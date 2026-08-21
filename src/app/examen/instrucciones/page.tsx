@@ -28,6 +28,23 @@ export default async function InstruccionesPage() {
 
   if (!examen) redirect("/examen/login");
 
+  // Formato explícito pedido: "DD/MM/AAAA hora: HH:MM:SS" (24h, hora de
+  // México) — no el "medium"/"short" de Intl que ya se usa en otras vistas.
+  function formatFechaHoraMX(iso: string): string {
+    const partes = new Intl.DateTimeFormat("es-MX", {
+      timeZone: "America/Mexico_City",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).formatToParts(new Date(iso));
+    const get = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? "";
+    return `${get("day")}/${get("month")}/${get("year")} hora: ${get("hour")}:${get("minute")}:${get("second")}`;
+  }
+
   const ahora = new Date();
   const estado =
     ahora < new Date(examen.fecha_inicio)
@@ -98,25 +115,17 @@ export default async function InstruccionesPage() {
           no se puede pausar y el cronómetro no se detiene.
         </p>
 
-        {estado === "antes" && (
-          <p className="text-center text-sm text-slate-500">
-            Este examen todavía no está disponible. Podrás comenzar el{" "}
-            {new Date(examen.fecha_inicio).toLocaleString("es-MX", {
-              dateStyle: "medium",
-              timeStyle: "short",
-              timeZone: "America/Mexico_City",
-            })}
-            .
-          </p>
-        )}
         {estado === "despues" && (
           <p className="text-center text-sm text-slate-500">
             La ventana para presentar este examen ya cerró.
           </p>
         )}
-        {estado === "activo" && (
+        {estado !== "despues" && (
           <div className="flex justify-center">
-            <ComenzarButton />
+            <ComenzarButton
+              disponible={estado === "activo"}
+              fechaTexto={formatFechaHoraMX(examen.fecha_inicio)}
+            />
           </div>
         )}
       </div>

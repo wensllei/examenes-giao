@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useToast } from "@/components/toast/toast-context";
+import { useConfirmDialog } from "@/components/confirm-dialog/confirm-dialog-context";
 import type { ActionState } from "@/lib/action-state";
 
 const initialState: ActionState = { success: true, message: null };
@@ -22,8 +23,11 @@ export function LinkEncuestaRow({
 }) {
   const [state, formAction, isPending] = useActionState(regenerarAction, initialState);
   const { showToast } = useToast();
+  const { confirmar } = useConfirmDialog();
   const ultimoVisto = useRef(state);
   const [copiado, setCopiado] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const confirmadoRef = useRef(false);
 
   useEffect(() => {
     if (state !== ultimoVisto.current && state.message) {
@@ -56,14 +60,21 @@ export function LinkEncuestaRow({
           {copiado ? "¡Copiado!" : "Copiar link"}
         </button>
         <form
+          ref={formRef}
           action={formAction}
-          onSubmit={(e) => {
-            if (
-              !window.confirm(
-                "¿Regenerar el link? El anterior deja de funcionar de inmediato."
-              )
-            ) {
-              e.preventDefault();
+          onSubmit={async (e) => {
+            if (confirmadoRef.current) {
+              confirmadoRef.current = false;
+              return;
+            }
+            e.preventDefault();
+            const ok = await confirmar(
+              "El anterior deja de funcionar de inmediato.",
+              { titulo: "¿Regenerar el link?", peligroso: true }
+            );
+            if (ok) {
+              confirmadoRef.current = true;
+              formRef.current?.requestSubmit();
             }
           }}
         >

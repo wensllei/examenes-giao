@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { useToast } from "@/components/toast/toast-context";
+import { useConfirmDialog } from "@/components/confirm-dialog/confirm-dialog-context";
 import type { ActionState } from "@/lib/action-state";
 
 const initial: ActionState = { success: true, message: null };
@@ -24,14 +25,22 @@ export function AccionBoton({
   label: string;
   pendingLabel?: string;
   className?: string;
-  /** Si viene, pide confirmación (window.confirm) antes de enviar. */
+  /** Si viene, pide confirmación (modal, no window.confirm) antes de enviar. */
   confirmMessage?: string;
   /** Si es true, no muestra el mensaje inline bajo el botón (solo el toast). */
   silencioso?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(action, initial);
   const { showToast } = useToast();
+  const { confirmar } = useConfirmDialog();
   const ultimoVisto = useRef(state);
+  const formRef = useRef<HTMLFormElement>(null);
+  // El modal es asíncrono — no se puede decidir sync dentro de onSubmit
+  // como con window.confirm. Se previene el envío SIEMPRE la primera vez,
+  // se espera la confirmación, y si el usuario acepta se reenvía el form
+  // marcando este flag para que esa segunda vuelta ya no vuelva a
+  // interceptarse (si no, quedaría en loop).
+  const confirmadoRef = useRef(false);
 
   useEffect(() => {
     if (state !== ultimoVisto.current && state.message) {
@@ -40,16 +49,22 @@ export function AccionBoton({
     ultimoVisto.current = state;
   }, [state, showToast]);
 
+  async function manejarSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (!confirmMessage || confirmadoRef.current) {
+      confirmadoRef.current = false;
+      return;
+    }
+    e.preventDefault();
+    const ok = await confirmar(confirmMessage, { peligroso: true });
+    if (ok) {
+      confirmadoRef.current = true;
+      formRef.current?.requestSubmit();
+    }
+  }
+
   return (
     <span className="inline-flex flex-col items-start">
-      <form
-        action={formAction}
-        onSubmit={(e) => {
-          if (confirmMessage && !window.confirm(confirmMessage)) {
-            e.preventDefault();
-          }
-        }}
-      >
+      <form ref={formRef} action={formAction} onSubmit={manejarSubmit}>
         <button type="submit" disabled={isPending} className={className}>
           {isPending ? pendingLabel : label}
         </button>

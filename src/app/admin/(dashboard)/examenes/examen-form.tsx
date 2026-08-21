@@ -53,6 +53,7 @@ export function ExamenForm({
     examen?.parent_cert ?? ""
   );
   const [titulo, setTitulo] = useState(examen?.titulo ?? "");
+  const [fechaInicio, setFechaInicio] = useState(isoToDatetimeLocal(examen?.fecha_inicio));
   const [numPreguntas, setNumPreguntas] = useState(examen?.num_preguntas ?? 10);
   const [tiempoTotalMin, setTiempoTotalMin] = useState(examen?.tiempo_total_min ?? 60);
   const [puntajeMin, setPuntajeMin] = useState(examen?.puntaje_min ?? 70);
@@ -260,6 +261,7 @@ export function ExamenForm({
             type="datetime-local"
             required
             defaultValue={isoToDatetimeLocal(examen?.fecha_inicio)}
+            onChange={(e) => setFechaInicio(e.target.value)}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
         </div>
@@ -466,6 +468,7 @@ export function ExamenForm({
         tiempoTotalMin={tiempoTotalMin}
         puntajeMin={puntajeMin}
         msgInicio={msgInicioHtml}
+        fechaInicio={fechaInicio}
       />
     </div>
     </div>

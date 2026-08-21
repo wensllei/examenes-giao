@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useConfirmDialog } from "@/components/confirm-dialog/confirm-dialog-context";
 
 type Estado =
   | { paso: "cargando" }
@@ -11,6 +12,7 @@ type Estado =
 
 export function MfaPanel() {
   const supabase = createClient();
+  const { confirmar } = useConfirmDialog();
   const [estado, setEstado] = useState<Estado>({ paso: "cargando" });
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -90,9 +92,11 @@ export function MfaPanel() {
   }
 
   async function desactivar(factorId: string) {
-    if (!window.confirm("¿Desactivar la verificación en dos pasos? Volverás a entrar solo con tu contraseña.")) {
-      return;
-    }
+    const ok = await confirmar(
+      "Volverás a entrar solo con tu contraseña.",
+      { titulo: "¿Desactivar la verificación en dos pasos?", peligroso: true }
+    );
+    if (!ok) return;
     setProcesando(true);
     setError(null);
     const { error } = await supabase.auth.mfa.unenroll({ factorId });

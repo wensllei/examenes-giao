@@ -4,12 +4,22 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { obtenerFilasCertificados, filasCertificadosParaExcel } from "@/lib/exam/certificados";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   await requireAdmin();
   const { id } = await params;
   const idCert = Number(id);
+
+  // ?ids=1,2,3 (de la selección en la tabla) — sin el parámetro, exporta
+  // todo lo de esta certificación.
+  const idsParam = new URL(request.url).searchParams.get("ids");
+  const ids = idsParam
+    ? idsParam
+        .split(",")
+        .map((s) => Number(s))
+        .filter((n) => !Number.isNaN(n))
+    : undefined;
 
   const supabase = createAdminClient();
 
@@ -19,7 +29,7 @@ export async function GET(
     .eq("id_cert", idCert)
     .single();
 
-  const filas = await obtenerFilasCertificados(supabase, { idCert });
+  const filas = await obtenerFilasCertificados(supabase, { idCert, ids });
 
   const hoja = XLSX.utils.json_to_sheet(
     filasCertificadosParaExcel(filas, { mostrarCertificacion: false })

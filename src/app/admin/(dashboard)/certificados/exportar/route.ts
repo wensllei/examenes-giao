@@ -3,11 +3,20 @@ import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { obtenerFilasCertificados, filasCertificadosParaExcel } from "@/lib/exam/certificados";
 
-export async function GET() {
+export async function GET(request: Request) {
   await requireAdmin();
 
+  // ?ids=1,2,3 (de la selección en la tabla) — sin el parámetro, exporta todo.
+  const idsParam = new URL(request.url).searchParams.get("ids");
+  const ids = idsParam
+    ? idsParam
+        .split(",")
+        .map((s) => Number(s))
+        .filter((n) => !Number.isNaN(n))
+    : undefined;
+
   const supabase = createAdminClient();
-  const filas = await obtenerFilasCertificados(supabase);
+  const filas = await obtenerFilasCertificados(supabase, { ids });
 
   const hoja = XLSX.utils.json_to_sheet(filasCertificadosParaExcel(filas));
   hoja["!cols"] = [

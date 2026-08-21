@@ -3,7 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { ActionState } from "@/lib/action-state";
+import type { ActionState, FormActionState } from "@/lib/action-state";
+
+export type CertificadoFormState = FormActionState;
 
 /**
  * Activa/desactiva manualmente un certificado (revocación). No borra nada
@@ -35,5 +37,83 @@ export async function toggleCondicionCertificado(
   return {
     success: true,
     message: nuevoValor ? "Certificado activado." : "Certificado desactivado.",
+  };
+}
+
+/**
+ * Edición completa de un certificado — pensado para correcciones puntuales
+ * (ej. una persona que cambia de correo y quiere que su folio histórico
+ * quede con el dato correcto), no para el flujo normal de emisión.
+ */
+export async function actualizarCertificado(
+  id_certificado: number,
+  _prevState: CertificadoFormState,
+  formData: FormData
+): Promise<CertificadoFormState> {
+  await requireAdmin();
+
+  const nombre = String(formData.get("nombre") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim();
+  const prefijo = String(formData.get("prefijo") ?? "").trim();
+  const numero_serie = Number(formData.get("numero_serie"));
+  const tipo_estudiante = String(formData.get("tipo_estudiante") ?? "").trim();
+  const sede = String(formData.get("sede") ?? "").trim();
+  const condicion = formData.get("condicion") === "on";
+  const parent_cert = Number(formData.get("parent_cert"));
+  const parentParticipanteRaw = String(formData.get("parent_participante") ?? "").trim();
+
+  if (!nombre) return { error: "El nombre es obligatorio." };
+  if (!email || !email.includes("@")) {
+    return { error: "Ingresa un correo electrónico válido." };
+  }
+  if (!prefijo) return { error: "El prefijo es obligatorio." };
+  if (!Number.isInteger(numero_serie) || numero_serie < 1) {
+    return { error: "El número de serie debe ser un entero positivo." };
+  }
+  if (!tipo_estudiante) return { error: "El tipo de estudiante es obligatorio." };
+  if (!sede) return { error: "La sede es obligatoria." };
+  if (!parent_cert || Number.isNaN(parent_cert)) {
+    return { error: "Selecciona una certificación." };
+  }
+
+  let parent_participante: number | null = null;
+  if (parentParticipanteRaw) {
+    const n = Number(parentParticipanteRaw);
+    if (!Number.isInteger(n) || n < 1) {
+      return { error: "El ID de participante debe ser un entero positivo o quedar vacío." };
+    }
+    parent_participante = n;
+  }
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("certificados")
+    .update({
+      nombre,
+      email,
+      prefijo,
+      numero_serie,
+      tipo_estudiante,
+      sede,
+      condicion,
+      parent_cert,
+      parent_participante,
+    })
+    .eq("id_certificado", id_certificado);
+
+  if (error) {
+    console.error("[actualizarCertificado]", error);
+    // Duplicado de (prefijo, numero_serie) u otra restricción de la tabla.
+    return { error: "No se pudo guardar: revisa que el número de serie no esté repetido." };
+  }
+
+  revalidatePath("/admin/certificados");
+  revalidatePath("/admin/certificaciones");
+
+  return {
+    error: null,
+    success: true,
+    message: "Certificado actualizado.",
+    redirectTo: "/admin/certificados",
   };
 }

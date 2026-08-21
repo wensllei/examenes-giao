@@ -5,6 +5,8 @@ import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import TextAlign from "@tiptap/extension-text-align";
+import Link from "@tiptap/extension-link";
+import { useConfirmDialog } from "@/components/confirm-dialog/confirm-dialog-context";
 
 /**
  * Editor WYSIWYG (Tiptap) para descripciones, instrucciones y mensajes que
@@ -43,6 +45,8 @@ function Boton({
 }
 
 function Toolbar({ editor }: { editor: Editor }) {
+  const { pedirTexto } = useConfirmDialog();
+
   return (
     <div className="flex flex-wrap items-center gap-0.5 border-b border-slate-200 bg-slate-50 px-2 py-1">
       <Boton
@@ -110,6 +114,25 @@ function Toolbar({ editor }: { editor: Editor }) {
       >
         ≡
       </Boton>
+      <Boton
+        activo={editor.isActive("link")}
+        onClick={async () => {
+          const previa = editor.getAttributes("link").href as string | undefined;
+          const url = await pedirTexto(
+            "URL del enlace (déjalo vacío para quitarlo):",
+            previa ?? "https://"
+          );
+          if (url === null) return; // canceló
+          if (!url.trim()) {
+            editor.chain().focus().extendMarkRange("link").unsetLink().run();
+            return;
+          }
+          editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
+        }}
+        title="Insertar/editar enlace"
+      >
+        🔗
+      </Boton>
       <span className="mx-1 h-4 w-px bg-slate-300" />
       <Boton
         activo={editor.isActive("bulletList")}
@@ -171,13 +194,18 @@ export function RichTextField({
         horizontalRule: false,
       }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
+      Link.configure({
+        openOnClick: false, // en el editor no navega al hacer clic — solo al verlo publicado
+        autolink: true,
+        HTMLAttributes: { rel: "noopener noreferrer", target: "_blank" },
+      }),
       Placeholder.configure({ placeholder: placeholder ?? "" }),
     ],
     content: defaultValue ?? "",
     editorProps: {
       attributes: {
         class:
-          "px-3 py-2 text-sm text-slate-900 outline-none [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-0.5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold",
+          "px-3 py-2 text-sm text-slate-900 outline-none [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:mb-0.5 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold [&_a]:text-blue-600 [&_a]:underline",
       },
     },
     onUpdate: ({ editor }) => {

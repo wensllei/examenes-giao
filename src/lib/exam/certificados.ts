@@ -227,7 +227,7 @@ export type FilaCertificado = {
  */
 export async function obtenerFilasCertificados(
   supabase: SupabaseClient<Database>,
-  opts: { idCert?: number } = {}
+  opts: { idCert?: number; ids?: number[] } = {}
 ): Promise<FilaCertificado[]> {
   let query = supabase
     .from("certificados")
@@ -240,6 +240,9 @@ export async function obtenerFilasCertificados(
 
   if (opts.idCert) {
     query = query.eq("parent_cert", opts.idCert);
+  }
+  if (opts.ids && opts.ids.length > 0) {
+    query = query.in("id_certificado", opts.ids);
   }
 
   const { data } = await query;

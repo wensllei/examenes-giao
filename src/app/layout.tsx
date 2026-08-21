@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { ToastProvider } from "@/components/toast/toast-context";
 import { Toaster } from "@/components/toast/toaster";
+import { ConfirmDialogProvider } from "@/components/confirm-dialog/confirm-dialog-context";
+import { ConfirmDialogHost } from "@/components/confirm-dialog/confirm-dialog-host";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -27,8 +29,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <ToastProvider>
-          {children}
-          <Toaster />
+          <ConfirmDialogProvider>
+            {children}
+            <Toaster />
+            <ConfirmDialogHost />
+          </ConfirmDialogProvider>
         </ToastProvider>
       </body>
     </html>

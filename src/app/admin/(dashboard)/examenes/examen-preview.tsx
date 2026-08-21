@@ -2,10 +2,21 @@
 
 import { RichTextContent } from "@/components/rich-text/rich-text-content";
 
+/** Igual formato que /examen/instrucciones: "DD/MM/AAAA hora: HH:MM:SS". */
+function formatFechaHora(valorDatetimeLocal: string): string {
+  const d = new Date(valorDatetimeLocal);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} hora: ${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 /**
  * Espejo de /examen/instrucciones — para que el admin vea, mientras arma el
  * examen, exactamente cómo le va a llegar al participante (título,
- * descripción, imagen/pauta, mensaje de instrucciones) antes de guardar.
+ * descripción, imagen/pauta, mensaje de instrucciones, y el botón de
+ * comenzar en su estado real según la fecha de inicio) antes de guardar.
  */
 export function ExamenPreview({
   certNombre,
@@ -16,6 +27,7 @@ export function ExamenPreview({
   tiempoTotalMin,
   puntajeMin,
   msgInicio,
+  fechaInicio,
 }: {
   certNombre: string | null;
   titulo: string;
@@ -25,7 +37,12 @@ export function ExamenPreview({
   tiempoTotalMin: number;
   puntajeMin: number;
   msgInicio: string;
+  /** Valor crudo del <input type="datetime-local"> (hora local del navegador). */
+  fechaInicio: string;
 }) {
+  const fecha = fechaInicio ? new Date(fechaInicio) : null;
+  const disponible = !fecha || Number.isNaN(fecha.getTime()) || fecha <= new Date();
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
       <p className="mb-3 text-center text-xs font-medium uppercase tracking-wide text-slate-400">
@@ -81,10 +98,19 @@ export function ExamenPreview({
           no se puede pausar y el cronómetro no se detiene.
         </p>
 
-        <div className="flex justify-center">
-          <span className="rounded-lg bg-[#0d1b42] px-5 py-2.5 text-sm font-semibold text-white opacity-60">
+        <div className="flex flex-col items-center gap-2">
+          <span
+            className={`rounded-lg px-5 py-2.5 text-sm font-semibold text-white ${
+              disponible ? "bg-emerald-600" : "cursor-not-allowed bg-red-600 opacity-70"
+            }`}
+          >
             Comenzar examen
           </span>
+          {!disponible && (
+            <p className="text-center text-xs text-slate-500">
+              Disponible a partir del {formatFechaHora(fechaInicio)}
+            </p>
+          )}
         </div>
       </div>
     </div>

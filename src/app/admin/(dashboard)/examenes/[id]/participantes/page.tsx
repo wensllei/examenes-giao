@@ -10,6 +10,7 @@ import {
   notificarTodosPendientes,
 } from "./actions";
 import { AccionBoton } from "@/components/accion-boton";
+import { ScrollReveal } from "@/components/scroll-reveal";
 
 const ESTADO_PAGO_LABELS: Record<string, string> = {
   pagado: "Pagado",
@@ -120,6 +121,7 @@ export default async function ParticipantesPage({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              <ScrollReveal variant="tr" colSpan={4}>
               {participantes.map((p) => {
                 const sesiones = p.exam_sesiones ?? [];
                 const ultimaSesion = sesiones[0];
@@ -282,6 +284,7 @@ export default async function ParticipantesPage({
                   </tr>
                 );
               })}
+              </ScrollReveal>
             </tbody>
           </table>
         </div>
