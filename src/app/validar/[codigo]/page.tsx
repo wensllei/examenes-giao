@@ -8,6 +8,7 @@ import {
   cronologiaTexto,
   type CertificadoConEventos,
 } from "@/lib/exam/certificados";
+import { verificarFirmaCertificado } from "@/lib/exam/firma-certificado";
 
 function formatFecha(iso: string | null) {
   if (!iso) return "—";
@@ -112,9 +113,24 @@ export default async function ValidarCertificadoPage({
                 const vigencia = fechaVigenciaActual(conEventos);
                 const vencido = vigencia ? new Date(vigencia).getTime() < Date.now() : false;
                 const valido = certificado.condicion && !vencido;
+                const integridad = verificarFirmaCertificado(certificado, certificado.firma_integridad);
 
                 return (
                   <div className="mt-6 flex flex-col gap-6">
+                    {integridad === "alterada" && (
+                      <div className="rounded-sm border border-amber-400 bg-amber-50 p-4 text-center">
+                        <p className="font-serif text-sm font-semibold text-amber-800">
+                          ⚠ Los datos de este registro no coinciden con su
+                          firma original
+                        </p>
+                        <p className="mt-1 text-xs text-amber-700">
+                          Puede haber sido modificado fuera de los canales
+                          normales de INACIEP. Contacta al equipo antes de
+                          confiar en este resultado.
+                        </p>
+                      </div>
+                    )}
+
                     <div className="flex justify-center">
                       <div
                         className={`flex h-28 w-28 flex-col items-center justify-center rounded-full border-4 ${
@@ -164,6 +180,14 @@ export default async function ValidarCertificadoPage({
                         </Dato>
                       )}
                     </dl>
+
+                    {integridad === "valida" && (
+                      <p className="flex items-center justify-center gap-1.5 text-center text-xs text-emerald-700">
+                        <span aria-hidden>🔒</span>
+                        Documento con firma de integridad verificada por
+                        INACIEP
+                      </p>
+                    )}
                   </div>
                 );
               })()

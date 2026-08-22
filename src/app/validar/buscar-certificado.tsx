@@ -12,7 +12,7 @@ import {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const solicitarInicial: SolicitarCodigoState = { ok: false, error: null, email: null };
+const solicitarInicial: SolicitarCodigoState = { ok: false, existe: false, error: null, email: null };
 const verificarInicial: VerificarCodigoState = { error: null };
 
 /**
@@ -44,7 +44,11 @@ export function BuscarCertificado() {
   useEffect(() => {
     if (solicitarState !== ultimoSolicitar.current && solicitarState.ok) {
       setEmail(solicitarState.email);
-      setPaso("codigo");
+      if (solicitarState.existe) {
+        setPaso("codigo");
+      } else {
+        setErrorLocal("Ese correo no tiene ningún certificado registrado con INACIEP/GIAO.");
+      }
     }
     ultimoSolicitar.current = solicitarState;
   }, [solicitarState]);
@@ -113,8 +117,8 @@ export function BuscarCertificado() {
     return (
       <div className="flex flex-col items-center gap-3">
         <p className="text-center text-sm text-slate-600">
-          Si <strong>{email}</strong> tiene un certificado registrado, le
-          enviamos un código de 4 dígitos. Escríbelo aquí:
+          Enviamos un código de 4 dígitos a <strong>{email}</strong>. Escríbelo
+          aquí para ver el detalle:
         </p>
         <form action={verificarAction} className="flex flex-col items-center gap-3">
           <input type="hidden" name="email" value={email ?? ""} />

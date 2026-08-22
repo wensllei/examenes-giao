@@ -175,6 +175,7 @@ export type Database = {
           condicion: boolean
           created_at: string
           email: string
+          firma_integridad: string | null
           id_certificado: number
           nombre: string
           numero_serie: number
@@ -189,6 +190,7 @@ export type Database = {
           condicion?: boolean
           created_at?: string
           email: string
+          firma_integridad?: string | null
           id_certificado?: never
           nombre: string
           numero_serie: number
@@ -203,6 +205,7 @@ export type Database = {
           condicion?: boolean
           created_at?: string
           email?: string
+          firma_integridad?: string | null
           id_certificado?: never
           nombre?: string
           numero_serie?: number

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "@/lib/supabase/database.types";
+import { calcularFirmaCertificado } from "./firma-certificado";
 
 export type CertificadoConEventos = {
   certificado: Tables<"certificados">;
@@ -122,17 +123,30 @@ export async function emitirCertificado(
       return null;
     }
     certificado = nuevo;
-  } else {
-    // Ya tenía folio: refresca datos por si cambiaron desde la última vez.
+
+    // La firma incluye id_certificado, que solo se conoce después del
+    // insert — se calcula y guarda en un segundo paso.
+    const firma = calcularFirmaCertificado(certificado);
     await supabase
       .from("certificados")
-      .update({
-        tipo_estudiante: sesion.tipo_estudiante,
-        sede: certificacion.sede,
-        nombre: sesion.participantes.nombre,
-        email: sesion.email_cli,
-      })
+      .update({ firma_integridad: firma })
       .eq("id_certificado", certificado.id_certificado);
+    certificado.firma_integridad = firma;
+  } else {
+    // Ya tenía folio: refresca datos por si cambiaron desde la última vez,
+    // y recalcula la firma (cambió nombre/correo/etc.).
+    const datosActualizados = {
+      tipo_estudiante: sesion.tipo_estudiante,
+      sede: certificacion.sede,
+      nombre: sesion.participantes.nombre,
+      email: sesion.email_cli,
+    };
+    const firma = calcularFirmaCertificado({ ...certificado, ...datosActualizados });
+    await supabase
+      .from("certificados")
+      .update({ ...datosActualizados, firma_integridad: firma })
+      .eq("id_certificado", certificado.id_certificado);
+    certificado = { ...certificado, ...datosActualizados, firma_integridad: firma };
   }
 
   const { data: eventoExistente } = await supabase

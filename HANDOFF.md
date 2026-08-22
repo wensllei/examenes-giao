@@ -799,6 +799,106 @@ nivel gratuito/de prueba de Mux o Cloudflare Stream, para conocer el costo
 real por video, antes de mover Supabase a Pro y comprometerse con planes
 pagos en cascada.
 
+## 19. Validador público de certificados con QR, código OTP y firma de integridad (2026-08-21 a 2026-08-22)
+
+**Validador (`/validar`, `/validar/[codigo]`):**
+- `certificados.codigo_validacion` (UUID no adivinable, migración `0015`) —
+  el QR impreso en el certificado físico apunta a `/validar/[codigo]`.
+- `/validar` (búsqueda pública): acepta **solo** el código UUID (directo, sin
+  gate) o un **correo electrónico**. A propósito NO se puede buscar por
+  folio ni por número de certificado — ambos son enumerables (numero_serie
+  es un entero secuencial chico, el folio sigue un patrón predecible) y
+  hubieran permitido recorrer el catálogo completo de nombres sin saber nada
+  de nadie de antemano.
+- Búsqueda por correo: **sí confirma si el correo tiene o no un certificado**
+  (decisión explícita del usuario — INACIEP emite certificados de muchos
+  temas/cátedras, "tiene uno" no es un dato sensible), pero el **nombre y
+  detalle solo se muestran después de un código OTP de 4 dígitos** enviado a
+  ese correo (tabla `validacion_otp`, migración `0016`) — expira a los 10
+  min, se invalida tras 5 intentos fallidos, un solo uso.
+- Búsqueda por código/QR (`/validar/[codigo]`): **sin OTP** — se decidió
+  explícitamente que quien tiene el código (impreso en el certificado físico
+  o escaneado del QR) ya tiene acceso legítimo a los datos, se muestra
+  directo. (Se probó una versión con OTP también para este flujo y se
+  revirtió a pedido del usuario — el caso de uso real es un tercero, ej. un
+  empleador, verificando el certificado de alguien más sin acceso al correo
+  de esa persona.)
+- Rediseño formal del validador con look institucional (borde doble, logos
+  de INACIEP + GIAO, tipografía serif, sello circular ✓/✕) — incluye
+  `public/logo-giao.png`, recompuesto con Python/Pillow (ícono a la
+  izquierda, texto a la derecha en vez de abajo) a partir del logo original
+  del cliente.
+
+**Firma de integridad — "Nivel 1" (`src/lib/exam/firma-certificado.ts`, migración `0017`):**
+- HMAC-SHA256 (env var `CERTIFICADO_FIRMA_SECRET`, ya generada y en
+  `.env.local` — falta agregarla a Vercel) calculado sobre los campos clave
+  del folio (nombre, correo, prefijo, numero_serie, tipo, sede, condición,
+  certificación, participante ligado), guardado en `certificados.firma_integridad`.
+- Se recalcula automáticamente en `emitirCertificado()` (emisión y
+  recertificación), `actualizarCertificado()` (edición manual) y
+  `toggleCondicionCertificado()` (activar/desactivar) — cualquier cambio
+  hecho A TRAVÉS de la app queda firmado correctamente.
+- El validador (`/validar/[codigo]`) recalcula la firma con los datos
+  ACTUALES de la fila y la compara contra la guardada — si no coinciden,
+  muestra un aviso "⚠ los datos no coinciden con su firma original", pensado
+  para detectar edición DIRECTA en la base de datos por fuera de la app (ej.
+  con credenciales de Supabase comprometidas).
+- Filas sin `firma_integridad` (null) no se marcan como alteradas — se
+  necesita un backfill (`/private/tmp/.../backfill-firmas.mjs` en esta
+  sesión, no versionado en el repo) para firmar los 339 certificados
+  históricos existentes antes de este cambio.
+- **Importante**: `CERTIFICADO_FIRMA_SECRET` debe ser **exactamente el
+  mismo valor** en local y en Vercel — si no, el validador va a marcar como
+  "alterados" certificados que en realidad están bien.
+
+### Pendiente: firma digital real / PKI — "Nivel 2" (visión a futuro, NO empezado)
+
+Lo de arriba (Nivel 1) es un sello de integridad **interno**: solo el propio
+servidor de INACIEP puede calcularlo y verificarlo (usa una llave secreta
+que nunca sale del backend). Sirve para detectar alteración de datos por
+fuera de la app, pero **no tiene valor legal/notarial** — un tercero (un
+tribunal, otra institución, un abogado) no puede verificar la firma de forma
+independiente, tendría que confiar ciegamente en que INACIEP no mintió.
+
+Una firma digital "de verdad" (equivalente a un PDF firmado que Adobe
+reconoce, o a un CFDI del SAT) necesita:
+
+1. **Un par de llaves criptográfico real** (pública/privada — RSA o
+   ECDSA/Ed25519). La llave privada firma, la llave pública (publicada,
+   cualquiera la puede usar) verifica — sin depender de confiar en el
+   servidor de INACIEP.
+2. **Idealmente, un certificado de firma emitido por una autoridad
+   certificadora (CA) reconocida** — le da validez legal/reconocimiento a
+   la llave pública (si no, es una firma "auto-firmada": criptográficamente
+   válida, pero sin respaldo de un tercero de confianza). Tiene costo y
+   requiere renovación periódica (ej. anual). Alternativas a explorar:
+   proveedores comerciales de firma electrónica (DocuSign, Adobe Sign,
+   Sectigo/GlobalSign para certificados de firma de documentos), o — si
+   aplica al tipo de institución — la e.firma del SAT (más pensada para
+   trámites fiscales/gubernamentales que para certificados educativos, hay
+   que confirmar si aplica al caso de INACIEP).
+3. **Firmar el documento o los datos**, dos enfoques posibles:
+   - Firmar el **PDF del certificado** (si se emite como PDF) con una
+     librería como `node-signpdf` — el resultado es un PDF que Adobe
+     Reader u otro visor reconoce como "firmado digitalmente", con la
+     identidad del firmante visible.
+   - Firmar el **payload de datos** que representa al certificado (ej. un
+     JSON con nombre/folio/vigencia) usando un estándar como JWS (JSON Web
+     Signature) — el QR podría codificar ese payload firmado directamente,
+     permitiendo verificación **sin conexión a internet** (no depende de
+     que `/validar` esté disponible), a costa de un QR más pesado y de que
+     revocar un certificado ya no sea tan simple como cambiar `condicion`
+     en la base de datos (el payload firmado ya está "suelto" en el mundo).
+4. **Publicar la llave pública** en un lugar verificable (ej. un endpoint
+   `/.well-known/` del sitio, o un directorio de la CA) para que cualquiera
+   pueda validar sin confiar ciegamente en INACIEP.
+
+**No tocar nada de esto sin que el usuario lo pida explícitamente** — es
+visión a largo plazo. El Nivel 1 ya cubre el caso de uso inmediato
+(detectar tampering interno); el Nivel 2 es una decisión institucional/legal
+tanto como técnica (elegir y pagar una CA, decidir el formato del
+documento firmado), no solo código.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
@@ -828,3 +928,10 @@ pagos en cascada.
 13. **Nuevo (2026-08-13):** plataforma de cursos (diapositivas/video) a
     futuro — ver sección 18, "Pendiente: plataforma de cursos". Solo visión
     a largo plazo, no empezar sin que el usuario lo pida.
+14. ~~Validador público de certificados con QR, código OTP para búsqueda por
+    correo, y firma de integridad (Nivel 1)~~ **Hecho (2026-08-22)** — ver
+    sección 19.
+15. **Nuevo (2026-08-22):** firma digital real / PKI (Nivel 2) a futuro —
+    ver sección 19, "Pendiente: firma digital real / PKI". Decisión
+    institucional/legal tanto como técnica, no empezar sin que el usuario
+    lo pida.

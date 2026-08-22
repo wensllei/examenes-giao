@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { calcularFirmaCertificado } from "@/lib/exam/firma-certificado";
 import type { ActionState, FormActionState } from "@/lib/action-state";
 
 export type CertificadoFormState = FormActionState;
@@ -21,9 +22,24 @@ export async function toggleCondicionCertificado(
   await requireAdmin();
 
   const supabase = createAdminClient();
+  const { data: actual } = await supabase
+    .from("certificados")
+    .select("*")
+    .eq("id_certificado", id_certificado)
+    .single();
+
+  if (!actual) {
+    return { success: false, message: "No se encontró el certificado." };
+  }
+
+  // condicion es parte de la firma de integridad — sin recalcularla, este
+  // mismo toggle (una edición legítima vía la app) haría que el validador
+  // marque el certificado como "alterado" por error.
+  const firma_integridad = calcularFirmaCertificado({ ...actual, condicion: nuevoValor });
+
   const { error } = await supabase
     .from("certificados")
-    .update({ condicion: nuevoValor })
+    .update({ condicion: nuevoValor, firma_integridad })
     .eq("id_certificado", id_certificado);
 
   revalidatePath("/admin/certificados");
@@ -87,6 +103,18 @@ export async function actualizarCertificado(
   }
 
   const supabase = createAdminClient();
+  const firma_integridad = calcularFirmaCertificado({
+    id_certificado,
+    nombre,
+    email,
+    prefijo,
+    numero_serie,
+    tipo_estudiante,
+    sede,
+    condicion,
+    parent_cert,
+    parent_participante,
+  });
   const { error } = await supabase
     .from("certificados")
     .update({
@@ -99,6 +127,7 @@ export async function actualizarCertificado(
       condicion,
       parent_cert,
       parent_participante,
+      firma_integridad,
     })
     .eq("id_certificado", id_certificado);
 
