@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   folioCertificado,
@@ -183,6 +184,15 @@ export default async function ValidarCertificadoPage({
             </div>
           </div>
         </div>
+
+        <p className="mt-4 text-center">
+          <Link
+            href="/validar"
+            className="text-xs font-medium text-slate-500 hover:text-slate-700 hover:underline"
+          >
+            ← Validar otro certificado
+          </Link>
+        </p>
       </div>
     </div>
   );

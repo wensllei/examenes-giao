@@ -697,6 +697,36 @@ export type Database = {
           },
         ]
       }
+      validacion_otp: {
+        Row: {
+          codigo: string
+          created_at: string
+          email: string
+          expira_en: string
+          id_otp: number
+          intentos: number
+          usado: boolean
+        }
+        Insert: {
+          codigo: string
+          created_at?: string
+          email: string
+          expira_en: string
+          id_otp?: never
+          intentos?: number
+          usado?: boolean
+        }
+        Update: {
+          codigo?: string
+          created_at?: string
+          email?: string
+          expira_en?: string
+          id_otp?: never
+          intentos?: number
+          usado?: boolean
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

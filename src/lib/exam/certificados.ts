@@ -447,3 +447,71 @@ export function filasCertificadosParaExcel(
     alta: formatFechaExcel(f.created_at),
   }));
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type ResultadoBusquedaCertificado = {
+  id_certificado: number;
+  codigo_validacion: string;
+  nombre: string;
+  certificacion: string | null;
+  folio: string;
+};
+
+/**
+ * Búsqueda pública previa al validador (/validar) — solo dos formas de
+ * entrada, a propósito:
+ *  - UUID exacto (el código del QR/certificado — quien lo tiene, ya tiene
+ *    acceso legítimo a esa info).
+ *  - Correo (pasa por el flujo de código OTP en /validar — ver
+ *    src/app/validar/actions.ts — nunca se expone directo sin verificar).
+ *
+ * Deliberadamente NO se busca por folio ni por número de certificado: ambos
+ * son enumerables (numero_serie es un entero secuencial chico, y el folio
+ * sigue un patrón predecible) — permitirlo habría dejado recorrer el
+ * catálogo completo de nombres/certificaciones sin saber nada de nadie de
+ * antemano, justo lo que el UUID no adivinable buscaba evitar.
+ */
+export async function buscarCertificados(
+  supabase: SupabaseClient<Database>,
+  consultaCruda: string
+): Promise<ResultadoBusquedaCertificado[]> {
+  const consulta = consultaCruda.trim();
+  if (!consulta) return [];
+
+  const baseSelect = "*, certificaciones(nombre), certificado_eventos(*)";
+
+  type CertificadoConJoins = Tables<"certificados"> & {
+    certificaciones: { nombre: string } | null;
+    certificado_eventos: Tables<"certificado_eventos">[];
+  };
+
+  let filas: CertificadoConJoins[] = [];
+
+  if (UUID_RE.test(consulta)) {
+    const { data } = await supabase
+      .from("certificados")
+      .select(baseSelect)
+      .eq("codigo_validacion", consulta)
+      .order("fecha_emision", { ascending: true, foreignTable: "certificado_eventos" });
+    filas = (data ?? []) as typeof filas;
+  } else if (consulta.includes("@")) {
+    const { data } = await supabase
+      .from("certificados")
+      .select(baseSelect)
+      .ilike("email", consulta)
+      .order("fecha_emision", { ascending: true, foreignTable: "certificado_eventos" });
+    filas = (data ?? []) as typeof filas;
+  }
+
+  return filas.map((c) => {
+    const conEventos: CertificadoConEventos = { certificado: c, eventos: c.certificado_eventos ?? [] };
+    return {
+      id_certificado: c.id_certificado,
+      codigo_validacion: c.codigo_validacion,
+      nombre: c.nombre,
+      certificacion: c.certificaciones?.nombre ?? null,
+      folio: folioCertificado(conEventos),
+    };
+  });
+}
