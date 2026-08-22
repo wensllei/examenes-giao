@@ -121,6 +121,41 @@ export type Database = {
         }
         Relationships: []
       }
+      certificacion_instituciones: {
+        Row: {
+          created_at: string
+          id_institucion: number
+          logo_url: string
+          nombre: string
+          orden: number
+          parent_cert: number
+        }
+        Insert: {
+          created_at?: string
+          id_institucion?: never
+          logo_url: string
+          nombre: string
+          orden?: number
+          parent_cert: number
+        }
+        Update: {
+          created_at?: string
+          id_institucion?: never
+          logo_url?: string
+          nombre?: string
+          orden?: number
+          parent_cert?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "certificacion_instituciones_parent_cert_fkey"
+            columns: ["parent_cert"]
+            isOneToOne: false
+            referencedRelation: "certificaciones"
+            referencedColumns: ["id_cert"]
+          },
+        ]
+      }
       certificado_eventos: {
         Row: {
           anio: number

@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generarQrPng, urlValidacion } from "@/lib/qr";
+import { generarQrConCodigoPng, urlValidacion } from "@/lib/qr";
 
 /**
  * Descarga masiva de QRs — para el equipo de diseño, que los imprime en el
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
   const nombresUsados = new Set<string>();
 
   for (const c of certificados) {
-    const png = await generarQrPng(urlValidacion(c.codigo_validacion));
+    const png = await generarQrConCodigoPng(urlValidacion(c.codigo_validacion), c.codigo_validacion);
     let nombre = `${c.prefijo}-${String(c.numero_serie).padStart(3, "0")}.png`;
     // Por si dos certificados comparten prefijo+numero_serie (no debería,
     // pero es unique en DB — esto es solo defensa extra para el nombre de archivo).

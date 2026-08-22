@@ -1,8 +1,10 @@
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generarQrPng, urlValidacion } from "@/lib/qr";
+import { generarQrConCodigoPng, urlValidacion } from "@/lib/qr";
 
-/** Sirve el PNG del QR de un certificado — usado por el modal de vista previa y por el botón de descarga individual. */
+/** Sirve el PNG del QR (con el código de validación impreso debajo) de un
+ * certificado — usado por el modal de vista previa y por el botón de
+ * descarga individual. */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -22,7 +24,10 @@ export async function GET(
     return new Response("Certificado no encontrado.", { status: 404 });
   }
 
-  const png = await generarQrPng(urlValidacion(certificado.codigo_validacion));
+  const png = await generarQrConCodigoPng(
+    urlValidacion(certificado.codigo_validacion),
+    certificado.codigo_validacion
+  );
 
   return new Response(new Uint8Array(png), {
     headers: {

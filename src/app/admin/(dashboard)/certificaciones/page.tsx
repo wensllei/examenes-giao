@@ -102,6 +102,12 @@ export default async function CertificacionesPage() {
                         silencioso
                       />
                       <Link
+                        href={`/admin/certificaciones/${cert.id_cert}/instituciones`}
+                        className="text-xs font-medium text-[#0d1b42] hover:underline"
+                      >
+                        Logos
+                      </Link>
+                      <Link
                         href={`/admin/certificaciones/${cert.id_cert}/editar`}
                         className="text-xs font-medium text-[#0d1b42] hover:underline"
                       >

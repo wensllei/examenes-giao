@@ -8,7 +8,8 @@ export type CertificadoQr = {
   numero_serie: number;
 };
 
-/** Vista previa del QR de un certificado — imagen 500x500 (a través de /api/certificados/[id]/qr) + descarga en PNG. */
+/** Vista previa del QR de un certificado (500x550 — el QR más el código de
+ * validación impreso debajo, vía /api/certificados/[id]/qr) + descarga en PNG. */
 export function QrModal({
   certificado,
   onClose,
@@ -34,14 +35,15 @@ export function QrModal({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={src}
-              alt="Código QR de validación"
+              alt="Código QR de validación con su código impreso debajo"
               width={280}
-              height={280}
-              className="h-[280px] w-[280px] rounded-lg border border-slate-200"
+              height={308}
+              className="h-auto w-70 rounded-lg border border-slate-200"
             />
             <p className="text-center text-xs text-slate-400">
               Se imprime en el certificado físico. Al escanearlo, lleva a la
-              validación pública. Se descarga en 500×500px.
+              validación pública — el código de verificación va impreso
+              debajo por si alguien necesita escribirlo a mano.
             </p>
           </div>
 

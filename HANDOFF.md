@@ -899,6 +899,43 @@ visión a largo plazo. El Nivel 1 ya cubre el caso de uso inmediato
 tanto como técnica (elegir y pagar una CA, decidir el formato del
 documento firmado), no solo código.
 
+**Instituciones validadoras (logos + texto de atribución) — (2026-08-22):**
+
+Cada certificación puede tener una o más instituciones que la validan
+conjuntamente (hoy: INACIEP y GIAO, en ambas certificaciones existentes;
+a futuro se podrán agregar más sin tocar código). Tabla nueva
+`certificacion_instituciones` (migración `0018_instituciones_validadoras.sql`):
+`id_institucion`, `parent_cert` (FK a `certificaciones`, cascade), `nombre`,
+`logo_url`, `orden`. Bucket público `certificaciones-logos` para las imágenes.
+
+- **Admin** (`/admin/certificaciones/[id]/instituciones`, enlazado como
+  "Logos" desde la lista de certificaciones): agregar institución (nombre +
+  logo), eliminar, reordenar con ↑/↓ (sin drag-and-drop — intercambia el
+  campo `orden` con la fila adyacente). Sin ninguna institución configurada,
+  el validador no muestra logos ni el párrafo de atribución (ver abajo).
+- **Validador (`/validar/[codigo]`)**: la fila de logos en el encabezado y
+  el párrafo "Validación emitida [conjuntamente] por **X**, **Y** y **Z**."
+  ahora se arman dinámicamente a partir de esta tabla, filtrando por
+  `parent_cert` del certificado consultado y ordenando por `orden`. Si no
+  hay instituciones configuradas para esa certificación, cae de vuelta al
+  logo fijo de INACIEP (`/logo.png`) y no muestra el párrafo.
+- Los nombres se muestran en **negrita**; el resto del párrafo (incluyendo
+  "conjuntamente" cuando hay más de una institución) se mantiene igual que
+  antes.
+
+**Código de validación (UUID) embebido en la imagen del QR — (2026-08-22):**
+
+El PNG del QR (`generarQrConCodigoPng()` en `src/lib/qr.ts`) ahora incluye,
+dentro de la misma imagen, el UUID de validación impreso como texto
+centrado justo debajo del QR (imagen final 500×550px: 500×500 el QR +
+50px la franja de texto, monoespaciado). Antes el equipo de diseño tendría
+que escribirlo a mano al armar el certificado físico — con esto el UUID
+queda "soldado" a la imagen y no depende de que alguien lo copie bien (o de
+que asignen el QR correcto pero el código incorrecto a mano). Tanto la
+descarga individual (modal en `/admin/certificados`) como la descarga
+masiva en ZIP usan esta misma función — no hay ninguna ruta que siga
+generando el QR "pelón" (sin código) para certificados.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
