@@ -86,3 +86,36 @@ export function isoADatetimeLocalMexico(iso: string | null | undefined): string 
   const valor = (tipo: string) => partes.find((p) => p.type === tipo)?.value ?? "00";
   return `${valor("year")}-${valor("month")}-${valor("day")}T${valor("hour")}:${valor("minute")}`;
 }
+
+/**
+ * ISO en UTC -> { fecha, hora } por separado, para alimentar un
+ * <input type="date"> y un <select> de hora como dos campos independientes
+ * en vez de un único <input type="datetime-local">.
+ */
+export function isoAFechaYHoraMexico(iso: string | null | undefined): {
+  fecha: string;
+  hora: string;
+} {
+  const combinado = isoADatetimeLocalMexico(iso);
+  const [fecha, hora] = combinado.split("T");
+  return { fecha: fecha ?? "", hora: hora ?? "" };
+}
+
+/** Junta fecha ("2026-08-24") + hora ("00:30") en el formato que espera
+ * `datetimeLocalMexicoAUtcIso` ("2026-08-24T00:30"). */
+export function combinarFechaYHora(fecha: string, hora: string): string {
+  if (!fecha || !hora) return "";
+  return `${fecha}T${hora}`;
+}
+
+/** "00:00", "00:30", "01:00", ... "23:30" — opciones para el <select> de
+ * hora, en saltos de 30 minutos. */
+export function opcionesHoraCada30Min(): string[] {
+  const opciones: string[] = [];
+  for (let min = 0; min < 24 * 60; min += 30) {
+    const h = String(Math.floor(min / 60)).padStart(2, "0");
+    const m = String(min % 60).padStart(2, "0");
+    opciones.push(`${h}:${m}`);
+  }
+  return opciones;
+}

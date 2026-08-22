@@ -7,9 +7,14 @@ import { useFormToast } from "@/hooks/use-form-toast";
 import { RichTextField } from "@/components/rich-text/rich-text-field";
 import { ExamenPreview } from "./examen-preview";
 import type { ExamenFormState } from "./actions";
-import { isoADatetimeLocalMexico } from "@/lib/fecha-mexico";
+import {
+  isoAFechaYHoraMexico,
+  combinarFechaYHora,
+  opcionesHoraCada30Min,
+} from "@/lib/fecha-mexico";
 
 const initialState: ExamenFormState = { error: null };
+const OPCIONES_HORA = opcionesHoraCada30Min();
 
 type BancoOpcion = { id_banco: number; nombre: string; preguntasActivas: number };
 
@@ -44,7 +49,13 @@ export function ExamenForm({
     examen?.parent_cert ?? ""
   );
   const [titulo, setTitulo] = useState(examen?.titulo ?? "");
-  const [fechaInicio, setFechaInicio] = useState(isoADatetimeLocalMexico(examen?.fecha_inicio));
+  const fechaInicioInicial = isoAFechaYHoraMexico(examen?.fecha_inicio);
+  const [fechaInicioFecha, setFechaInicioFecha] = useState(fechaInicioInicial.fecha);
+  const [fechaInicioHora, setFechaInicioHora] = useState(
+    fechaInicioInicial.hora || "00:00"
+  );
+  const fechaInicio = combinarFechaYHora(fechaInicioFecha, fechaInicioHora);
+  const fechaFinInicial = isoAFechaYHoraMexico(examen?.fecha_fin);
   const [numPreguntas, setNumPreguntas] = useState(examen?.num_preguntas ?? 10);
   const [tiempoTotalMin, setTiempoTotalMin] = useState(examen?.tiempo_total_min ?? 60);
   const [puntajeMin, setPuntajeMin] = useState(examen?.puntaje_min ?? 70);
@@ -241,39 +252,68 @@ export function ExamenForm({
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
           <label
-            htmlFor="fecha_inicio"
+            htmlFor="fecha_inicio_fecha"
             className="text-sm font-medium text-slate-700"
           >
             Disponible desde *
           </label>
-          <input
-            id="fecha_inicio"
-            name="fecha_inicio"
-            type="datetime-local"
-            step={1800}
-            required
-            defaultValue={isoADatetimeLocalMexico(examen?.fecha_inicio)}
-            onChange={(e) => setFechaInicio(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-          />
+          <div className="flex gap-2">
+            <input
+              id="fecha_inicio_fecha"
+              name="fecha_inicio_fecha"
+              type="date"
+              required
+              defaultValue={fechaInicioInicial.fecha}
+              onChange={(e) => setFechaInicioFecha(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            />
+            <select
+              id="fecha_inicio_hora"
+              name="fecha_inicio_hora"
+              required
+              defaultValue={fechaInicioInicial.hora || "00:00"}
+              onChange={(e) => setFechaInicioHora(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            >
+              {OPCIONES_HORA.map((h) => (
+                <option key={h} value={h}>
+                  {h}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="fecha_fin" className="text-sm font-medium text-slate-700">
+          <label htmlFor="fecha_fin_fecha" className="text-sm font-medium text-slate-700">
             Disponible hasta *
           </label>
-          <input
-            id="fecha_fin"
-            name="fecha_fin"
-            type="datetime-local"
-            step={1800}
-            required
-            defaultValue={isoADatetimeLocalMexico(examen?.fecha_fin)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-          />
+          <div className="flex gap-2">
+            <input
+              id="fecha_fin_fecha"
+              name="fecha_fin_fecha"
+              type="date"
+              required
+              defaultValue={fechaFinInicial.fecha}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            />
+            <select
+              id="fecha_fin_hora"
+              name="fecha_fin_hora"
+              required
+              defaultValue={fechaFinInicial.hora || "23:30"}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            >
+              {OPCIONES_HORA.map((h) => (
+                <option key={h} value={h}>
+                  {h}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
       <p className="-mt-2 text-xs text-slate-400">
-        Hora de Ciudad de México. El selector de hora avanza cada 30 minutos.
+        Hora de Ciudad de México.
       </p>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

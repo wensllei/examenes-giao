@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionState, FormActionState } from "@/lib/action-state";
-import { datetimeLocalMexicoAUtcIso } from "@/lib/fecha-mexico";
+import { datetimeLocalMexicoAUtcIso, combinarFechaYHora } from "@/lib/fecha-mexico";
 
 export type ExamenFormState = FormActionState;
 
@@ -32,8 +32,20 @@ function parseExamenInput(formData: FormData): ExamenInput | { error: string } {
   const parent_cert = Number(formData.get("parent_cert"));
   const parent_banco = Number(formData.get("parent_banco"));
   const titulo = String(formData.get("titulo") ?? "").trim();
-  const fecha_inicio = datetimeLocalMexicoAUtcIso(String(formData.get("fecha_inicio") ?? ""));
-  const fecha_fin = datetimeLocalMexicoAUtcIso(String(formData.get("fecha_fin") ?? ""));
+  // Fecha (calendario) y hora (select en saltos de 30min) llegan como dos
+  // campos separados — se combinan antes de convertir a UTC.
+  const fecha_inicio = datetimeLocalMexicoAUtcIso(
+    combinarFechaYHora(
+      String(formData.get("fecha_inicio_fecha") ?? ""),
+      String(formData.get("fecha_inicio_hora") ?? "")
+    )
+  );
+  const fecha_fin = datetimeLocalMexicoAUtcIso(
+    combinarFechaYHora(
+      String(formData.get("fecha_fin_fecha") ?? ""),
+      String(formData.get("fecha_fin_hora") ?? "")
+    )
+  );
   const num_preguntas = Number(formData.get("num_preguntas"));
   const tiempo_total_min = Number(formData.get("tiempo_total_min"));
   const puntaje_min = Number(formData.get("puntaje_min"));

@@ -6,9 +6,10 @@ import type { Tables } from "@/lib/supabase/database.types";
 import { useFormToast } from "@/hooks/use-form-toast";
 import { RichTextField } from "@/components/rich-text/rich-text-field";
 import type { EncuestaFormState } from "./actions";
-import { isoADatetimeLocalMexico } from "@/lib/fecha-mexico";
+import { isoAFechaYHoraMexico, opcionesHoraCada30Min } from "@/lib/fecha-mexico";
 
 const initialState: EncuestaFormState = { error: null };
+const OPCIONES_HORA = opcionesHoraCada30Min();
 
 export function EncuestaForm({
   encuesta,
@@ -20,6 +21,8 @@ export function EncuestaForm({
   const [state, formAction, isPending] = useActionState(action, initialState);
   useFormToast(state);
   const isEdit = Boolean(encuesta);
+  const fechaInicioInicial = isoAFechaYHoraMexico(encuesta?.fecha_inicio);
+  const fechaFinInicial = isoAFechaYHoraMexico(encuesta?.fecha_fin);
 
   return (
     <form action={formAction} className="flex max-w-2xl flex-col gap-4">
@@ -45,41 +48,67 @@ export function EncuestaForm({
       <div className="grid grid-cols-2 gap-4">
         <div className="flex flex-col gap-1.5">
           <label
-            htmlFor="fecha_inicio"
+            htmlFor="fecha_inicio_fecha"
             className="text-sm font-medium text-slate-700"
           >
             Disponible desde (opcional)
           </label>
-          <input
-            id="fecha_inicio"
-            name="fecha_inicio"
-            type="datetime-local"
-            step={1800}
-            defaultValue={isoADatetimeLocalMexico(encuesta?.fecha_inicio)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-          />
+          <div className="flex gap-2">
+            <input
+              id="fecha_inicio_fecha"
+              name="fecha_inicio_fecha"
+              type="date"
+              defaultValue={fechaInicioInicial.fecha}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            />
+            <select
+              id="fecha_inicio_hora"
+              name="fecha_inicio_hora"
+              defaultValue={fechaInicioInicial.hora || "00:00"}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            >
+              {OPCIONES_HORA.map((h) => (
+                <option key={h} value={h}>
+                  {h}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <label
-            htmlFor="fecha_fin"
+            htmlFor="fecha_fin_fecha"
             className="text-sm font-medium text-slate-700"
           >
             Disponible hasta (opcional)
           </label>
-          <input
-            id="fecha_fin"
-            name="fecha_fin"
-            type="datetime-local"
-            step={1800}
-            defaultValue={isoADatetimeLocalMexico(encuesta?.fecha_fin)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-          />
+          <div className="flex gap-2">
+            <input
+              id="fecha_fin_fecha"
+              name="fecha_fin_fecha"
+              type="date"
+              defaultValue={fechaFinInicial.fecha}
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            />
+            <select
+              id="fecha_fin_hora"
+              name="fecha_fin_hora"
+              defaultValue={fechaFinInicial.hora || "23:30"}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            >
+              {OPCIONES_HORA.map((h) => (
+                <option key={h} value={h}>
+                  {h}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
       <p className="-mt-2 text-xs text-slate-400">
-        Hora de Ciudad de México, avanza cada 30 minutos. Si dejas ambas
-        vacías, la encuesta queda abierta indefinidamente (mientras esté
-        activa y tenga preguntas).
+        Hora de Ciudad de México. Si dejas ambas fechas vacías, la encuesta
+        queda abierta indefinidamente (mientras esté activa y tenga
+        preguntas).
       </p>
 
       <div className="flex flex-col gap-1.5">
