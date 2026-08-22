@@ -16,9 +16,42 @@ function formatFecha(iso: string | null) {
   });
 }
 
+function formatFechaHoraConsulta() {
+  return new Date().toLocaleString("es-MX", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "America/Mexico_City",
+  });
+}
+
 // UUID válido (v1-v5, formato estándar) — evita una consulta inútil a
 // Supabase si alguien mete cualquier texto en la URL.
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function Dato({
+  etiqueta,
+  children,
+  destacado,
+  clase,
+}: {
+  etiqueta: string;
+  children: React.ReactNode;
+  destacado?: boolean;
+  clase?: string;
+}) {
+  return (
+    <div className="border-b border-slate-200 py-3 last:border-b-0">
+      <dt className="font-serif text-[11px] uppercase tracking-[0.12em] text-slate-500">
+        {etiqueta}
+      </dt>
+      <dd
+        className={`mt-0.5 font-serif ${destacado ? "text-base font-semibold" : "text-sm"} ${clase ?? "text-slate-900"}`}
+      >
+        {children}
+      </dd>
+    </div>
+  );
+}
 
 export default async function ValidarCertificadoPage({
   params,
@@ -29,134 +62,127 @@ export default async function ValidarCertificadoPage({
   const { data: certificado } = UUID_RE.test(codigo)
     ? await supabase
         .from("certificados")
-        .select(
-          "*, certificaciones(nombre), certificado_eventos(*)"
-        )
+        .select("*, certificaciones(nombre), certificado_eventos(*)")
         .eq("codigo_validacion", codigo)
+        // Sin esto, certificado_eventos llega en orden arbitrario y
+        // fechaVigenciaActual()/fechaEmisionActual() (que asumen que el
+        // ÚLTIMO elemento es el más reciente) toman el evento equivocado.
+        .order("fecha_emision", { ascending: true, foreignTable: "certificado_eventos" })
         .maybeSingle()
     : { data: null };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-6 flex justify-center">
-          <Image src="/logo.png" alt="INACIEP" width={200} height={52} priority />
-        </div>
+    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
+      <div className="w-full max-w-2xl">
+        {/* Doble borde estilo documento oficial */}
+        <div className="rounded-sm border-4 border-double border-[#7a1730] bg-white p-1.5 shadow-lg">
+          <div className="border border-slate-300 p-8 sm:p-10">
+            <div className="mb-6 flex flex-col items-center gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:justify-center sm:gap-6">
+              <Image src="/logo.png" alt="INACIEP" width={168} height={44} priority />
+              <div className="hidden h-10 w-px bg-slate-300 sm:block" />
+              <Image src="/logo-giao.png" alt="GIAO" width={190} height={37} priority />
+            </div>
 
-        <h1 className="mb-6 text-center text-lg font-semibold text-slate-900">
-          Validación de certificado
-        </h1>
-
-        {!certificado ? (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center">
-            <p className="text-2xl">✕</p>
-            <p className="mt-2 font-semibold text-red-700">
-              Código de validación no reconocido
+            <p className="text-center font-serif text-[11px] uppercase tracking-[0.25em] text-slate-500">
+              Sistema de certificación
             </p>
-            <p className="mt-1 text-sm text-red-600">
-              Este código no corresponde a ningún certificado emitido por
-              INACIEP. Si crees que esto es un error, contacta al equipo de
-              INACIEP.
-            </p>
-          </div>
-        ) : (
-          (() => {
-            const conEventos: CertificadoConEventos = {
-              certificado,
-              eventos: certificado.certificado_eventos ?? [],
-            };
-            const vigencia = fechaVigenciaActual(conEventos);
-            const vencido = vigencia ? new Date(vigencia).getTime() < Date.now() : false;
-            const valido = certificado.condicion && !vencido;
+            <h1 className="mt-1 text-center font-serif text-xl font-semibold uppercase tracking-wide text-slate-900">
+              Validación de certificado
+            </h1>
 
-            return (
-              <div className="flex flex-col gap-4">
-                <div
-                  className={`rounded-xl border p-4 text-center ${
-                    valido
-                      ? "border-emerald-200 bg-emerald-50"
-                      : "border-red-200 bg-red-50"
-                  }`}
-                >
-                  <p className="text-2xl">{valido ? "✓" : "✕"}</p>
-                  <p
-                    className={`mt-1 font-semibold ${
-                      valido ? "text-emerald-700" : "text-red-700"
-                    }`}
-                  >
-                    {valido
-                      ? "Certificado válido"
-                      : !certificado.condicion
-                        ? "Certificado revocado"
-                        : "Certificado vencido"}
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <dl className="grid grid-cols-1 gap-3 text-sm">
-                    <div>
-                      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                        Nombre
-                      </dt>
-                      <dd className="font-semibold text-slate-900">
-                        {certificado.nombre}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                        Certificación
-                      </dt>
-                      <dd className="text-slate-700">
-                        {certificado.certificaciones?.nombre ?? "—"}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                        Folio
-                      </dt>
-                      <dd className="font-mono text-slate-700">
-                        {folioCertificado(conEventos)}
-                      </dd>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                          Fecha de emisión
-                        </dt>
-                        <dd className="text-slate-700">
-                          {formatFecha(fechaEmisionActual(conEventos))}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                          Vigencia
-                        </dt>
-                        <dd className={vencido ? "font-medium text-red-600" : "text-slate-700"}>
-                          {formatFecha(vigencia)}
-                        </dd>
-                      </div>
-                    </div>
-                    {conEventos.eventos.length > 1 && (
-                      <div>
-                        <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                          Historial
-                        </dt>
-                        <dd className="text-xs text-slate-500">
-                          {cronologiaTexto(conEventos)}
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                </div>
-
-                <p className="text-center text-xs text-slate-400">
-                  Validación emitida por INACIEP — Instituto de Alta Dirección
-                  en Ciencias Empresariales y Patrimoniales.
+            {!certificado ? (
+              <div className="mt-8 rounded-sm border border-red-300 bg-red-50 p-8 text-center">
+                <p className="text-3xl">✕</p>
+                <p className="mt-2 font-serif font-semibold text-red-800">
+                  Código de validación no reconocido
+                </p>
+                <p className="mx-auto mt-2 max-w-sm text-sm text-red-700">
+                  Este código no corresponde a ningún certificado emitido por
+                  INACIEP/GIAO. Si crees que esto es un error, contacta al
+                  equipo de INACIEP.
                 </p>
               </div>
-            );
-          })()
-        )}
+            ) : (
+              (() => {
+                const conEventos: CertificadoConEventos = {
+                  certificado,
+                  eventos: certificado.certificado_eventos ?? [],
+                };
+                const vigencia = fechaVigenciaActual(conEventos);
+                const vencido = vigencia ? new Date(vigencia).getTime() < Date.now() : false;
+                const valido = certificado.condicion && !vencido;
+
+                return (
+                  <div className="mt-6 flex flex-col gap-6">
+                    <div className="flex justify-center">
+                      <div
+                        className={`flex h-28 w-28 flex-col items-center justify-center rounded-full border-4 ${
+                          valido
+                            ? "border-emerald-700 text-emerald-700"
+                            : "border-red-700 text-red-700"
+                        }`}
+                        style={{ transform: "rotate(-8deg)" }}
+                      >
+                        <span className="text-3xl leading-none">
+                          {valido ? "✓" : "✕"}
+                        </span>
+                        <span className="mt-1 text-center font-serif text-[10px] font-bold uppercase leading-tight tracking-wide">
+                          {valido
+                            ? "Válido"
+                            : !certificado.condicion
+                              ? "Revocado"
+                              : "Vencido"}
+                        </span>
+                      </div>
+                    </div>
+
+                    <dl className="px-2 sm:px-6">
+                      <Dato etiqueta="Nombre del titular" destacado>
+                        {certificado.nombre}
+                      </Dato>
+                      <Dato etiqueta="Certificación">
+                        {certificado.certificaciones?.nombre ?? "—"}
+                      </Dato>
+                      <Dato etiqueta="Folio" clase="font-mono">
+                        {folioCertificado(conEventos)}
+                      </Dato>
+                      <div className="grid grid-cols-2 gap-6">
+                        <Dato etiqueta="Fecha de emisión">
+                          {formatFecha(fechaEmisionActual(conEventos))}
+                        </Dato>
+                        <Dato
+                          etiqueta="Vigente hasta"
+                          clase={vencido ? "text-red-700 font-semibold" : "text-slate-900"}
+                        >
+                          {formatFecha(vigencia)}
+                        </Dato>
+                      </div>
+                      {conEventos.eventos.length > 1 && (
+                        <Dato etiqueta="Historial de recertificación" clase="text-slate-600">
+                          <span className="text-xs">{cronologiaTexto(conEventos)}</span>
+                        </Dato>
+                      )}
+                    </dl>
+                  </div>
+                );
+              })()
+            )}
+
+            <div className="mt-8 border-t border-slate-200 pt-4 text-center">
+              <p className="font-serif text-xs text-slate-600">
+                Validación emitida conjuntamente por{" "}
+                <strong>INACIEP</strong> — Instituto de Alta Dirección en
+                Ciencias Empresariales y Patrimoniales — y{" "}
+                <strong>GIAO</strong> — Grupo de Investigación, Análisis y
+                Opinión, Parlamento Abierto.
+              </p>
+              <p className="mt-2 text-[11px] text-slate-400">
+                Documento de validación electrónica generado automáticamente.
+                Consultado el {formatFechaHoraConsulta()}.
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
