@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import sharp from "sharp";
+import * as opentype from "opentype.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -12,14 +13,39 @@ export async function generarQrPng(url: string, size = 500): Promise<Buffer> {
   });
 }
 
-// El servidor (Vercel serverless) no tiene fuentes de sistema instaladas —
-// sin esto, `font-family: monospace` no resuelve a nada y el renderer de
-// SVG dibuja el glifo ".notdef" (los recuadros vacíos que se ven en vez de
-// números). Por eso el texto va con la fuente incrustada en el propio SVG
-// como base64, en vez de depender de que el sistema tenga alguna instalada.
-const fuenteMonoBase64 = fs
-  .readFileSync(path.join(process.cwd(), "public/fonts/roboto-mono.ttf"))
-  .toString("base64");
+// El entorno serverless de Vercel no tiene fuentes de sistema ni fontconfig
+// instalados. Un primer intento incrustando la fuente como base64 dentro de
+// un <text> con @font-face seguía mostrando recuadros vacíos (.notdef) en
+// producción — el renderer de SVG de sharp (librsvg) ahí no resuelve texto
+// en absoluto, con o sin fuente embebida. La solución robusta es no pedirle
+// a sharp que "dibuje texto": con opentype.js convertimos el código a
+// trazos vectoriales (paths SVG) una sola vez aquí mismo, y sharp solo
+// rasteriza esas formas — igual que dibuja el propio QR, sin depender de
+// ningún sistema de fuentes del servidor.
+let fuenteCache: opentype.Font | null = null;
+function cargarFuente(): opentype.Font {
+  if (!fuenteCache) {
+    const buffer = fs.readFileSync(path.join(process.cwd(), "public/fonts/roboto-mono.ttf"));
+    const arrayBuffer = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+    fuenteCache = opentype.parse(arrayBuffer as ArrayBuffer);
+  }
+  return fuenteCache;
+}
+
+/** Trazos SVG (<path>) del texto dado, ya centrados dentro de un lienzo de `ancho`x`alto`. */
+function textoComoPathSvg(texto: string, ancho: number, alto: number, tamanoFuente: number): string {
+  const font = cargarFuente();
+  const anchoTexto = font.getAdvanceWidth(texto, tamanoFuente);
+  const x = (ancho - anchoTexto) / 2;
+
+  const escala = tamanoFuente / font.unitsPerEm;
+  const ascender = font.ascender * escala;
+  const descender = font.descender * escala; // negativo
+  const altoTexto = ascender - descender;
+  const y = (alto - altoTexto) / 2 + ascender;
+
+  return font.getPath(texto, x, y, tamanoFuente).toPathData(2);
+}
 
 /**
  * QR + el código de validación (UUID) impreso como texto DEBAJO, dentro de
@@ -37,26 +63,12 @@ export async function generarQrConCodigoPng(
 
   const altoTexto = Math.round(size * 0.1);
   const tamanoFuente = Math.round(size * 0.036);
+  const pathData = textoComoPathSvg(codigo, size, altoTexto, tamanoFuente);
+
   const textoSvg = `
     <svg width="${size}" height="${altoTexto}" xmlns="http://www.w3.org/2000/svg">
-      <defs>
-        <style>
-          @font-face {
-            font-family: "QRCodeMono";
-            src: url(data:font/ttf;base64,${fuenteMonoBase64}) format("truetype");
-          }
-        </style>
-      </defs>
       <rect width="100%" height="100%" fill="#ffffff" />
-      <text
-        x="50%"
-        y="50%"
-        text-anchor="middle"
-        dominant-baseline="central"
-        font-family="QRCodeMono"
-        font-size="${tamanoFuente}"
-        fill="#0f172a"
-      >${codigo}</text>
+      <path d="${pathData}" fill="#0f172a" />
     </svg>
   `;
   const textoPng = await sharp(Buffer.from(textoSvg)).png().toBuffer();
