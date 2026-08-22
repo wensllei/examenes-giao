@@ -6,9 +6,10 @@ import type { Tables } from "@/lib/supabase/database.types";
 import { useFormToast } from "@/hooks/use-form-toast";
 import { RichTextField } from "@/components/rich-text/rich-text-field";
 import type { EncuestaFormState } from "./actions";
-import { isoAFechaYHoraMexico } from "@/lib/fecha-mexico";
+import { isoAFechaYHoraMexico, opcionesHoraCada30Min } from "@/lib/fecha-mexico";
 
 const initialState: EncuestaFormState = { error: null };
+const OPCIONES_HORA = opcionesHoraCada30Min();
 
 export function EncuestaForm({
   encuesta,
@@ -60,14 +61,18 @@ export function EncuestaForm({
               defaultValue={fechaInicioInicial.fecha}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
             />
-            <input
+            <select
               id="fecha_inicio_hora"
               name="fecha_inicio_hora"
-              type="time"
-              step={1800}
               defaultValue={fechaInicioInicial.hora || "00:00"}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-            />
+            >
+              {OPCIONES_HORA.map((h) => (
+                <option key={h} value={h}>
+                  {h}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
@@ -85,14 +90,18 @@ export function EncuestaForm({
               defaultValue={fechaFinInicial.fecha}
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
             />
-            <input
+            <select
               id="fecha_fin_hora"
               name="fecha_fin_hora"
-              type="time"
-              step={1800}
               defaultValue={fechaFinInicial.hora || "23:30"}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-            />
+            >
+              {OPCIONES_HORA.map((h) => (
+                <option key={h} value={h}>
+                  {h}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
       </div>

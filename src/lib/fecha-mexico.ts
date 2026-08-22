@@ -107,3 +107,25 @@ export function combinarFechaYHora(fecha: string, hora: string): string {
   if (!fecha || !hora) return "";
   return `${fecha}T${hora}`;
 }
+
+/**
+ * "00:00", "00:30", "01:00", ... "23:30" — opciones para el <select> de
+ * hora, en saltos de 30 minutos.
+ *
+ * Se usa <select> en vez de <input type="time" step={1800}> porque el
+ * `step` de ese input solo se aplica al validar (redondea al guardar), no
+ * restringe lo que se puede scrollear/escribir en el widget — en Safari el
+ * picker nativo sí respeta el step visualmente, pero en Chrome/Firefox el
+ * spinner de minutos sigue dejando elegir 00,01,02...59. El <select> es la
+ * única forma de garantizar, en todos los navegadores, que solo existan
+ * esas opciones.
+ */
+export function opcionesHoraCada30Min(): string[] {
+  const opciones: string[] = [];
+  for (let min = 0; min < 24 * 60; min += 30) {
+    const h = String(Math.floor(min / 60)).padStart(2, "0");
+    const m = String(min % 60).padStart(2, "0");
+    opciones.push(`${h}:${m}`);
+  }
+  return opciones;
+}
