@@ -1,5 +1,7 @@
 import QRCode from "qrcode";
 import sharp from "sharp";
+import fs from "node:fs";
+import path from "node:path";
 
 /** PNG del QR de validación — tamaño por defecto 500x500 (lo que se imprime en el certificado físico). */
 export async function generarQrPng(url: string, size = 500): Promise<Buffer> {
@@ -9,6 +11,15 @@ export async function generarQrPng(url: string, size = 500): Promise<Buffer> {
     type: "png",
   });
 }
+
+// El servidor (Vercel serverless) no tiene fuentes de sistema instaladas —
+// sin esto, `font-family: monospace` no resuelve a nada y el renderer de
+// SVG dibuja el glifo ".notdef" (los recuadros vacíos que se ven en vez de
+// números). Por eso el texto va con la fuente incrustada en el propio SVG
+// como base64, en vez de depender de que el sistema tenga alguna instalada.
+const fuenteMonoBase64 = fs
+  .readFileSync(path.join(process.cwd(), "public/fonts/roboto-mono.ttf"))
+  .toString("base64");
 
 /**
  * QR + el código de validación (UUID) impreso como texto DEBAJO, dentro de
@@ -28,13 +39,21 @@ export async function generarQrConCodigoPng(
   const tamanoFuente = Math.round(size * 0.036);
   const textoSvg = `
     <svg width="${size}" height="${altoTexto}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <style>
+          @font-face {
+            font-family: "QRCodeMono";
+            src: url(data:font/ttf;base64,${fuenteMonoBase64}) format("truetype");
+          }
+        </style>
+      </defs>
       <rect width="100%" height="100%" fill="#ffffff" />
       <text
         x="50%"
         y="50%"
         text-anchor="middle"
         dominant-baseline="central"
-        font-family="'Courier New', Courier, monospace"
+        font-family="QRCodeMono"
         font-size="${tamanoFuente}"
         fill="#0f172a"
       >${codigo}</text>
