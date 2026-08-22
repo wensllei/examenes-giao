@@ -107,15 +107,3 @@ export function combinarFechaYHora(fecha: string, hora: string): string {
   if (!fecha || !hora) return "";
   return `${fecha}T${hora}`;
 }
-
-/** "00:00", "00:30", "01:00", ... "23:30" — opciones para el <select> de
- * hora, en saltos de 30 minutos. */
-export function opcionesHoraCada30Min(): string[] {
-  const opciones: string[] = [];
-  for (let min = 0; min < 24 * 60; min += 30) {
-    const h = String(Math.floor(min / 60)).padStart(2, "0");
-    const m = String(min % 60).padStart(2, "0");
-    opciones.push(`${h}:${m}`);
-  }
-  return opciones;
-}
