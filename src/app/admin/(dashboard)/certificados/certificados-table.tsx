@@ -6,6 +6,7 @@ import { AccionBoton } from "@/components/accion-boton";
 import { useScrollCarga } from "@/hooks/use-scroll-carga";
 import type { FilaCertificado } from "@/lib/exam/certificados";
 import { toggleCondicionCertificado } from "./actions";
+import { QrModal, type CertificadoQr } from "./qr-modal";
 
 export type { FilaCertificado };
 
@@ -26,6 +27,7 @@ export function CertificadosTable({
   filas,
   mostrarCertificacion = true,
   exportarHref = "/admin/certificados/exportar",
+  volverHref = "/admin/certificados",
 }: {
   filas: FilaCertificado[];
   /** false cuando la tabla ya vive dentro de la página de una certificación
@@ -33,11 +35,15 @@ export function CertificadosTable({
   mostrarCertificacion?: boolean;
   /** Base del endpoint de exportación — se le agrega ?ids=1,2,3 si hay selección. */
   exportarHref?: string;
+  /** A dónde debe regresar "Editar" al guardar/cancelar — la página desde la
+   * que se abrió esta tabla (global o la de una certificación específica). */
+  volverHref?: string;
 }) {
   const [busqueda, setBusqueda] = useState("");
   const [condicion, setCondicion] = useState<"todos" | "activo" | "inactivo">("todos");
   const [vigencia, setVigencia] = useState<"todos" | "vigente" | "vencido">("todos");
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
+  const [qrAbierto, setQrAbierto] = useState<CertificadoQr | null>(null);
 
   const certificacionesDisponibles = useMemo(
     () => Array.from(new Set(filas.map((f) => f.parent_cert_nombre))).sort(),
@@ -94,6 +100,9 @@ export function CertificadosTable({
 
   const urlExportarTodo = exportarHref;
   const urlExportarSeleccion = `${exportarHref}?ids=${Array.from(seleccionados).join(",")}`;
+  const urlQrZip = `/api/certificados/qr-zip?ids=${Array.from(seleccionados).join(",")}`;
+  const urlEditarConVolver = (id: number) =>
+    `/admin/certificados/${id}/editar?volver=${encodeURIComponent(volverHref)}`;
 
   const { visibles, sentinelRef } = useScrollCarga(filtradas.length);
   const filasVisibles = filtradas.slice(0, visibles);
@@ -157,6 +166,12 @@ export function CertificadosTable({
               >
                 Exportar selección
               </a>
+              <a
+                href={urlQrZip}
+                className="rounded-lg border border-[#0d1b42] px-3 py-1.5 text-xs font-medium text-[#0d1b42] transition hover:bg-slate-100"
+              >
+                Descargar QRs (ZIP)
+              </a>
               <button
                 type="button"
                 onClick={() => setSeleccionados(new Set())}
@@ -193,7 +208,7 @@ export function CertificadosTable({
             <col className="w-28" />
             <col className="w-44" />
             <col className="w-32" />
-            <col className="w-20" />
+            <col className="w-28" />
           </colgroup>
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
             <tr>
@@ -315,9 +330,22 @@ export function CertificadosTable({
                   <td className="px-4 py-3.5 text-xs text-slate-400">
                     {formatFecha(f.created_at)}
                   </td>
-                  <td className="sticky right-0 border-l border-slate-200 bg-white px-4 py-3.5 text-right">
+                  <td className="sticky right-0 flex items-center justify-end gap-3 border-l border-slate-200 bg-white px-4 py-3.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setQrAbierto({
+                          id_certificado: f.id_certificado,
+                          prefijo: f.prefijo,
+                          numero_serie: f.numero_serie,
+                        })
+                      }
+                      className="text-xs font-medium text-slate-500 hover:underline"
+                    >
+                      QR
+                    </button>
                     <Link
-                      href={`/admin/certificados/${f.id_certificado}/editar`}
+                      href={urlEditarConVolver(f.id_certificado)}
                       className="text-xs font-medium text-[#0d1b42] hover:underline"
                     >
                       Editar
@@ -345,6 +373,8 @@ export function CertificadosTable({
           </tbody>
         </table>
       </div>
+
+      <QrModal certificado={qrAbierto} onClose={() => setQrAbierto(null)} />
     </div>
   );
 }

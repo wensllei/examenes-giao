@@ -56,6 +56,7 @@ export default async function CertificadosDeCertificacionPage({
           filas={filas}
           mostrarCertificacion={false}
           exportarHref={`/admin/certificaciones/${idCert}/certificados/exportar`}
+          volverHref={`/admin/certificaciones/${idCert}/certificados`}
         />
       )}
     </div>

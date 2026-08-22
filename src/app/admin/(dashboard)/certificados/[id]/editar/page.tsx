@@ -4,12 +4,25 @@ import { requireAdmin } from "@/lib/supabase/require-admin";
 import { CertificadoForm } from "./certificado-form";
 import { actualizarCertificado } from "../../actions";
 
+/** Solo se acepta como "volver" una ruta interna del propio admin de
+ * certificados — así no se puede usar ?volver= para mandar a alguien fuera
+ * del sistema (open redirect). Sin match válido, cae al listado global. */
+function volverSeguro(valor: string | undefined): string {
+  if (valor && /^\/admin\/certifica(dos|ciones\/\d+\/certificados)$/.test(valor)) {
+    return valor;
+  }
+  return "/admin/certificados";
+}
+
 export default async function EditarCertificadoPage({
   params,
+  searchParams,
 }: PageProps<"/admin/certificados/[id]/editar">) {
   await requireAdmin();
   const { id } = await params;
+  const { volver } = await searchParams;
   const idCertificado = Number(id);
+  const volverHref = volverSeguro(Array.isArray(volver) ? volver[0] : volver);
 
   const supabase = createAdminClient();
   const [{ data: certificado }, { data: certificaciones }] = await Promise.all([
@@ -30,7 +43,8 @@ export default async function EditarCertificadoPage({
       <CertificadoForm
         certificado={certificado}
         certificaciones={certificaciones ?? []}
-        action={actualizarCertificado.bind(null, idCertificado)}
+        volverHref={volverHref}
+        action={actualizarCertificado.bind(null, idCertificado, volverHref)}
       />
     </div>
   );

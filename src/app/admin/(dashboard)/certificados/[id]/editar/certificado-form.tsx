@@ -11,10 +11,13 @@ const initialState: CertificadoFormState = { error: null };
 export function CertificadoForm({
   certificado,
   certificaciones,
+  volverHref,
   action,
 }: {
   certificado: Tables<"certificados">;
   certificaciones: Pick<Tables<"certificaciones">, "id_cert" | "nombre">[];
+  /** A dónde vuelve "Cancelar" — la lista desde la que se abrió esta edición. */
+  volverHref: string;
   action: (prevState: CertificadoFormState, formData: FormData) => Promise<CertificadoFormState>;
 }) {
   const [state, formAction, isPending] = useActionState(action, initialState);
@@ -178,7 +181,7 @@ export function CertificadoForm({
           {isPending ? "Guardando…" : "Guardar cambios"}
         </button>
         <Link
-          href="/admin/certificados"
+          href={volverHref}
           className="text-sm font-medium text-slate-500 hover:text-slate-700"
         >
           Cancelar

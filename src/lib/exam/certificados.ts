@@ -44,12 +44,37 @@ export async function emitirCertificado(
 
   if (!certificacion) return null;
 
-  const { data: existente } = await supabase
+  let { data: existente } = await supabase
     .from("certificados")
     .select("*")
     .eq("parent_cert", params.idCert)
     .eq("parent_participante", sesion.parent_part)
     .maybeSingle();
+
+  // Sin coincidencia por ID: puede ser un folio histórico (importado sin
+  // parent_participante) de la MISMA persona, que ahora se registró de
+  // nuevo con un id_participante distinto. Se busca por correo y, si
+  // aparece, se auto-liga — así la próxima vez ya coincide directo por ID
+  // y nadie tiene que ligarlo a mano.
+  if (!existente) {
+    const { data: porCorreo } = await supabase
+      .from("certificados")
+      .select("*")
+      .eq("parent_cert", params.idCert)
+      .is("parent_participante", null)
+      .ilike("email", sesion.email_cli)
+      .maybeSingle();
+
+    if (porCorreo) {
+      const { data: ligado } = await supabase
+        .from("certificados")
+        .update({ parent_participante: sesion.parent_part })
+        .eq("id_certificado", porCorreo.id_certificado)
+        .select("*")
+        .single();
+      existente = ligado ?? porCorreo;
+    }
+  }
 
   // El examen puede fijar fecha de emisión/vencimiento propias (impresión
   // física en lote) — si no las fija, se usa el momento de la aprobación
@@ -328,6 +353,22 @@ export async function previsualizarCertificados(
     (existentes ?? []).map((c) => [c.parent_participante, c])
   );
 
+  // Mismo fallback por correo que emitirCertificado() — para que la vista
+  // previa ya muestre "recertificación" en vez de "nueva" cuando el folio
+  // histórico todavía no está ligado por ID (se liga solo al confirmar).
+  // Se compara en JS (no en la query) porque el `.eq`/`.in` de Postgres es
+  // sensible a mayúsculas y los correos importados no siempre vienen en
+  // minúsculas.
+  const { data: historicosSinLigar } = await supabase
+    .from("certificados")
+    .select("email, numero_serie, certificado_eventos(id_evento)")
+    .eq("parent_cert", params.idCert)
+    .is("parent_participante", null);
+
+  const existentesPorCorreo = new Map(
+    (historicosSinLigar ?? []).map((c) => [c.email.toLowerCase(), c])
+  );
+
   const { data: ultimo } = await supabase
     .from("certificados")
     .select("numero_serie")
@@ -346,7 +387,9 @@ export async function previsualizarCertificados(
     const sesion = sesionesPorId.get(idSesion);
     if (!sesion || !sesion.parent_part || !sesion.participantes) continue;
 
-    const existente = existentesPorParticipante.get(sesion.parent_part);
+    const existente =
+      existentesPorParticipante.get(sesion.parent_part) ??
+      existentesPorCorreo.get(sesion.email_cli.toLowerCase());
     const esNuevo = !existente;
     const numeroSerie = existente ? existente.numero_serie : siguienteNumero++;
     const eventosPrevios = existente?.certificado_eventos?.length ?? 0;

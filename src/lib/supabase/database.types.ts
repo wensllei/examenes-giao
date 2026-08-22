@@ -171,6 +171,7 @@ export type Database = {
       }
       certificados: {
         Row: {
+          codigo_validacion: string
           condicion: boolean
           created_at: string
           email: string
@@ -184,6 +185,7 @@ export type Database = {
           tipo_estudiante: string
         }
         Insert: {
+          codigo_validacion?: string
           condicion?: boolean
           created_at?: string
           email: string
@@ -197,6 +199,7 @@ export type Database = {
           tipo_estudiante: string
         }
         Update: {
+          codigo_validacion?: string
           condicion?: boolean
           created_at?: string
           email?: string

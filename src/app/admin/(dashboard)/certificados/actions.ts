@@ -47,6 +47,7 @@ export async function toggleCondicionCertificado(
  */
 export async function actualizarCertificado(
   id_certificado: number,
+  volverHref: string,
   _prevState: CertificadoFormState,
   formData: FormData
 ): Promise<CertificadoFormState> {
@@ -114,6 +115,6 @@ export async function actualizarCertificado(
     error: null,
     success: true,
     message: "Certificado actualizado.",
-    redirectTo: "/admin/certificados",
+    redirectTo: volverHref,
   };
 }
