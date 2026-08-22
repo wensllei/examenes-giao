@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionState, FormActionState } from "@/lib/action-state";
+import { datetimeLocalMexicoAUtcIso } from "@/lib/fecha-mexico";
 
 export type ExamenFormState = FormActionState;
 
@@ -27,18 +28,12 @@ type ExamenInput = {
   cert_fecha_vigencia: string | null;
 };
 
-function toIso(datetimeLocal: string): string | null {
-  if (!datetimeLocal) return null;
-  const d = new Date(datetimeLocal);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
-}
-
 function parseExamenInput(formData: FormData): ExamenInput | { error: string } {
   const parent_cert = Number(formData.get("parent_cert"));
   const parent_banco = Number(formData.get("parent_banco"));
   const titulo = String(formData.get("titulo") ?? "").trim();
-  const fecha_inicio = toIso(String(formData.get("fecha_inicio") ?? ""));
-  const fecha_fin = toIso(String(formData.get("fecha_fin") ?? ""));
+  const fecha_inicio = datetimeLocalMexicoAUtcIso(String(formData.get("fecha_inicio") ?? ""));
+  const fecha_fin = datetimeLocalMexicoAUtcIso(String(formData.get("fecha_fin") ?? ""));
   const num_preguntas = Number(formData.get("num_preguntas"));
   const tiempo_total_min = Number(formData.get("tiempo_total_min"));
   const puntaje_min = Number(formData.get("puntaje_min"));

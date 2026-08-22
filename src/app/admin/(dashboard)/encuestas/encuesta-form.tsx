@@ -6,18 +6,9 @@ import type { Tables } from "@/lib/supabase/database.types";
 import { useFormToast } from "@/hooks/use-form-toast";
 import { RichTextField } from "@/components/rich-text/rich-text-field";
 import type { EncuestaFormState } from "./actions";
+import { isoADatetimeLocalMexico } from "@/lib/fecha-mexico";
 
 const initialState: EncuestaFormState = { error: null };
-
-/** ISO (UTC) -> valor aceptado por <input type="datetime-local"> en hora local del navegador. */
-function isoToDatetimeLocal(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
-}
 
 export function EncuestaForm({
   encuesta,
@@ -63,7 +54,8 @@ export function EncuestaForm({
             id="fecha_inicio"
             name="fecha_inicio"
             type="datetime-local"
-            defaultValue={isoToDatetimeLocal(encuesta?.fecha_inicio)}
+            step={1800}
+            defaultValue={isoADatetimeLocalMexico(encuesta?.fecha_inicio)}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
         </div>
@@ -78,14 +70,16 @@ export function EncuestaForm({
             id="fecha_fin"
             name="fecha_fin"
             type="datetime-local"
-            defaultValue={isoToDatetimeLocal(encuesta?.fecha_fin)}
+            step={1800}
+            defaultValue={isoADatetimeLocalMexico(encuesta?.fecha_fin)}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
         </div>
       </div>
       <p className="-mt-2 text-xs text-slate-400">
-        Si dejas ambas vacías, la encuesta queda abierta indefinidamente
-        (mientras esté activa y tenga preguntas).
+        Hora de Ciudad de México, avanza cada 30 minutos. Si dejas ambas
+        vacías, la encuesta queda abierta indefinidamente (mientras esté
+        activa y tenga preguntas).
       </p>
 
       <div className="flex flex-col gap-1.5">

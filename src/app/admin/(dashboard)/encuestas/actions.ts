@@ -5,20 +5,13 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionState, FormActionState } from "@/lib/action-state";
+import { datetimeLocalMexicoAUtcIso } from "@/lib/fecha-mexico";
 
 export type EncuestaFormState = FormActionState;
 
 function generarSlug(): string {
   // 6 bytes -> 8 caracteres base64url, corto y suficiente para no adivinarse.
   return randomBytes(6).toString("base64url");
-}
-
-/** A diferencia de examenes/actions.ts, aquí ambas fechas son opcionales —
- * una encuesta sin fechas queda abierta indefinidamente. */
-function toIso(datetimeLocal: string): string | null {
-  if (!datetimeLocal) return null;
-  const d = new Date(datetimeLocal);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
 type EncuestaInput = {
@@ -33,8 +26,8 @@ function parseEncuestaInput(formData: FormData): EncuestaInput | { error: string
   const titulo = String(formData.get("titulo") ?? "").trim();
   const descripcion = String(formData.get("descripcion") ?? "").trim();
   const mensaje_fin = String(formData.get("mensaje_fin") ?? "").trim();
-  const fecha_inicio = toIso(String(formData.get("fecha_inicio") ?? ""));
-  const fecha_fin = toIso(String(formData.get("fecha_fin") ?? ""));
+  const fecha_inicio = datetimeLocalMexicoAUtcIso(String(formData.get("fecha_inicio") ?? ""));
+  const fecha_fin = datetimeLocalMexicoAUtcIso(String(formData.get("fecha_fin") ?? ""));
 
   if (!titulo) return { error: "El título es obligatorio." };
   if (fecha_inicio && fecha_fin && new Date(fecha_fin) <= new Date(fecha_inicio)) {

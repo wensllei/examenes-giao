@@ -7,18 +7,9 @@ import { useFormToast } from "@/hooks/use-form-toast";
 import { RichTextField } from "@/components/rich-text/rich-text-field";
 import { ExamenPreview } from "./examen-preview";
 import type { ExamenFormState } from "./actions";
+import { isoADatetimeLocalMexico } from "@/lib/fecha-mexico";
 
 const initialState: ExamenFormState = { error: null };
-
-/** ISO (UTC) -> valor aceptado por <input type="datetime-local"> en hora local del navegador. */
-function isoToDatetimeLocal(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
-}
 
 type BancoOpcion = { id_banco: number; nombre: string; preguntasActivas: number };
 
@@ -53,7 +44,7 @@ export function ExamenForm({
     examen?.parent_cert ?? ""
   );
   const [titulo, setTitulo] = useState(examen?.titulo ?? "");
-  const [fechaInicio, setFechaInicio] = useState(isoToDatetimeLocal(examen?.fecha_inicio));
+  const [fechaInicio, setFechaInicio] = useState(isoADatetimeLocalMexico(examen?.fecha_inicio));
   const [numPreguntas, setNumPreguntas] = useState(examen?.num_preguntas ?? 10);
   const [tiempoTotalMin, setTiempoTotalMin] = useState(examen?.tiempo_total_min ?? 60);
   const [puntajeMin, setPuntajeMin] = useState(examen?.puntaje_min ?? 70);
@@ -259,8 +250,9 @@ export function ExamenForm({
             id="fecha_inicio"
             name="fecha_inicio"
             type="datetime-local"
+            step={1800}
             required
-            defaultValue={isoToDatetimeLocal(examen?.fecha_inicio)}
+            defaultValue={isoADatetimeLocalMexico(examen?.fecha_inicio)}
             onChange={(e) => setFechaInicio(e.target.value)}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
@@ -273,12 +265,16 @@ export function ExamenForm({
             id="fecha_fin"
             name="fecha_fin"
             type="datetime-local"
+            step={1800}
             required
-            defaultValue={isoToDatetimeLocal(examen?.fecha_fin)}
+            defaultValue={isoADatetimeLocalMexico(examen?.fecha_fin)}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
         </div>
       </div>
+      <p className="-mt-2 text-xs text-slate-400">
+        Hora de Ciudad de México. El selector de hora avanza cada 30 minutos.
+      </p>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <div className="flex flex-col gap-1.5">
