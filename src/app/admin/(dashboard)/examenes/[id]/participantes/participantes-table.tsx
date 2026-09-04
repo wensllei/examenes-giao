@@ -36,6 +36,8 @@ const ESTADO_FILTRO_STYLES: Record<EstadoParticipante, string> = {
   completado: "text-emerald-600",
 };
 
+const TIPO_ESTUDIANTE_LABELS: Record<string, string> = { R: "Regular", S: "Suficiencia" };
+
 function formatoFecha(iso: string | null): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleString("es-MX", {
@@ -64,6 +66,7 @@ export type FilaParticipante = {
   email: string;
   stat_pag: string;
   monto: number | null;
+  tipo_estudiante: string;
   exam_sesiones: Sesion[] | null;
 };
 
@@ -78,16 +81,18 @@ export function ParticipantesTable({
 }) {
   const [busqueda, setBusqueda] = useState("");
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoParticipante | "todos">("todos");
+  const [tipoFiltro, setTipoFiltro] = useState<"todos" | "R" | "S">("todos");
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     return participantes.filter((p) => {
       const ultima = p.exam_sesiones?.[0];
       if (estadoFiltro !== "todos" && estadoParticipante(ultima) !== estadoFiltro) return false;
+      if (tipoFiltro !== "todos" && p.tipo_estudiante !== tipoFiltro) return false;
       if (!q) return true;
       return p.nombre.toLowerCase().includes(q) || p.email.toLowerCase().includes(q);
     });
-  }, [participantes, busqueda, estadoFiltro]);
+  }, [participantes, busqueda, estadoFiltro, tipoFiltro]);
 
   const conteos = useMemo(() => {
     const c: Record<EstadoParticipante, number> = { pendiente: 0, notificado: 0, completado: 0 };
@@ -127,6 +132,15 @@ export function ParticipantesTable({
             Completado ({conteos.completado})
           </option>
         </select>
+        <select
+          value={tipoFiltro}
+          onChange={(e) => setTipoFiltro(e.target.value as typeof tipoFiltro)}
+          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-[#0d1b42] focus:outline-none"
+        >
+          <option value="todos">Regular y suficiencia</option>
+          <option value="R">Solo regular</option>
+          <option value="S">Solo suficiencia</option>
+        </select>
         <span className="text-xs text-slate-400">
           {filtrados.length} de {participantes.length}
         </span>
@@ -158,7 +172,18 @@ export function ParticipantesTable({
               return (
                 <tr key={p.id_participante}>
                   <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900">{p.nombre}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-slate-900">{p.nombre}</span>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          p.tipo_estudiante === "R"
+                            ? "bg-slate-100 text-slate-600"
+                            : "bg-violet-50 text-violet-700"
+                        }`}
+                      >
+                        {TIPO_ESTUDIANTE_LABELS[p.tipo_estudiante] ?? p.tipo_estudiante}
+                      </span>
+                    </div>
                     <div className="text-xs text-slate-400">{p.email}</div>
                     {sesiones.length > 1 && (
                       <div className="mt-0.5 text-xs text-slate-400">

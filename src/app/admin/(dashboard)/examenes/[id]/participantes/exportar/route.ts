@@ -6,6 +6,8 @@ import {
   ESTADO_PARTICIPANTE_LABELS,
 } from "@/lib/exam/participantes-estado";
 
+const TIPO_ESTUDIANTE_LABELS: Record<string, string> = { R: "Regular", S: "Suficiencia" };
+
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -25,7 +27,7 @@ export async function GET(
   const { data: participantes } = await supabase
     .from("participantes")
     .select(
-      "nombre, email, stat_pag, exam_sesiones(password_exam, completado, aprobado, puntaje, email_enviado, email_enviado_en, email_visto_en, created_at)"
+      "nombre, email, stat_pag, tipo_estudiante, exam_sesiones(password_exam, completado, aprobado, puntaje, email_enviado, email_enviado_en, email_visto_en, created_at)"
     )
     .eq("parent_exam", examId)
     .order("created_at", { ascending: false })
@@ -37,6 +39,7 @@ export async function GET(
 
     return {
       nombre: p.nombre,
+      tipo: TIPO_ESTUDIANTE_LABELS[p.tipo_estudiante] ?? p.tipo_estudiante,
       usuario: p.email,
       contraseña: ultima?.password_exam ?? "",
       estatus: ESTADO_PARTICIPANTE_LABELS[estado],
@@ -60,6 +63,7 @@ export async function GET(
   const hoja = XLSX.utils.json_to_sheet(filas);
   hoja["!cols"] = [
     { wch: 28 }, // nombre
+    { wch: 12 }, // tipo
     { wch: 28 }, // usuario
     { wch: 14 }, // contraseña
     { wch: 12 }, // estatus
