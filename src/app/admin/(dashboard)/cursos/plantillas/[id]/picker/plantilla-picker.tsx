@@ -5,7 +5,13 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/toast/toast-context";
 import { guardarCajasPlantilla } from "../../actions";
 import { FUENTES, type FuenteId } from "@/lib/diplomas/fuentes";
-import type { CajaPdf } from "@/lib/diplomas/generar-diploma";
+import type { CajaPdf, Alineacion } from "@/lib/diplomas/generar-diploma";
+
+const ALINEACION_LABEL: Record<Alineacion, string> = {
+  izquierda: "Izquierda",
+  centro: "Centro",
+  derecha: "Derecha",
+};
 
 type Campo = "nombre" | "titulo" | "fecha" | "qr";
 
@@ -169,13 +175,24 @@ export function PlantillaPicker({
       setDibujo(null);
       return;
     }
-    const cajaPdf = pxACajaPdf(dibujo, escala, altoPt);
+    // Conserva la alineación si ya había una caja en este campo (redibujar
+    // no debería resetearla a "centro" cada vez).
+    const alineacionPrevia = cajas[campoActivo]?.alineacion ?? "centro";
+    const cajaPdf: CajaPdf = { ...pxACajaPdf(dibujo, escala, altoPt), alineacion: alineacionPrevia };
     setCajas((prev) => ({ ...prev, [campoActivo]: cajaPdf }));
     setDibujo(null);
   }
 
   function quitarCaja(campo: Exclude<Campo, "nombre">) {
     setCajas((prev) => ({ ...prev, [campo]: null }));
+  }
+
+  function cambiarAlineacion(alineacion: Alineacion) {
+    setCajas((prev) => {
+      const actual = prev[campoActivo];
+      if (!actual) return prev;
+      return { ...prev, [campoActivo]: { ...actual, alineacion } };
+    });
   }
 
   async function guardar(previsualizar = false) {
@@ -251,8 +268,30 @@ export function PlantillaPicker({
           </button>
         )}
       </div>
+      {campoActivo !== "qr" && cajas[campoActivo] && (
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-medium text-slate-700">Alineación del texto:</p>
+          {(Object.keys(ALINEACION_LABEL) as Alineacion[]).map((a) => {
+            const actual = (cajas[campoActivo]?.alineacion ?? "centro") === a;
+            return (
+              <button
+                key={a}
+                type="button"
+                onClick={() => cambiarAlineacion(a)}
+                className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
+                  actual
+                    ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {ALINEACION_LABEL[a]}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <p className="text-xs text-slate-400">
-        Haz clic y arrastra sobre el PDF para dibujar dónde va &quot;{CAMPO_LABEL[campoActivo]}&quot;. El texto queda centrado dentro de la caja.
+        Haz clic y arrastra sobre el PDF para dibujar dónde va &quot;{CAMPO_LABEL[campoActivo]}&quot;. Dentro de la caja, el texto se alinea como elijas arriba (siempre centrado verticalmente).
       </p>
 
       <div className="relative inline-block self-start rounded-lg border border-slate-300 bg-slate-100">

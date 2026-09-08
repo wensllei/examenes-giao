@@ -7,8 +7,19 @@ import type { FuenteId } from "./fuentes";
 export type { FuenteId } from "./fuentes";
 export { FUENTES } from "./fuentes";
 
-/** Rectángulo en puntos PDF (origen: esquina inferior izquierda de la página). */
-export type CajaPdf = { x: number; y: number; ancho: number; alto: number };
+export type Alineacion = "izquierda" | "centro" | "derecha";
+
+/** Rectángulo en puntos PDF (origen: esquina inferior izquierda de la
+ * página). `alineacion` es horizontal — el texto siempre se centra
+ * verticalmente dentro de la caja; por compatibilidad con cajas guardadas
+ * antes de que existiera este campo, ausente = "centro". */
+export type CajaPdf = {
+  x: number;
+  y: number;
+  ancho: number;
+  alto: number;
+  alineacion?: Alineacion;
+};
 
 const ARCHIVO_POR_FUENTE: Partial<Record<FuenteId, string>> = {
   eb_garamond: "eb-garamond.ttf",
@@ -40,19 +51,12 @@ async function embedFuente(pdfDoc: PDFDocument, fuenteId: FuenteId | null | unde
 }
 
 /**
- * Centra `texto` dentro de `caja`, reduciendo el tamaño de fuente si no
- * cabe a lo ancho. `heightAtSize`/offset por mitad es una aproximación
- * estándar (asume ascendente≈descendente) — suficiente para un diploma,
- * no necesita ser pixel-perfecto; si queda ligeramente descentrado se
- * ajusta la caja en el picker y se regenera.
+ * Dibuja `texto` dentro de `caja`, reduciendo el tamaño de fuente si no
+ * cabe a lo ancho. Verticalmente siempre centrado (`heightAtSize`/offset
+ * por mitad — aproximación estándar, asume ascendente≈descendente);
+ * horizontalmente según `caja.alineacion` (por defecto "centro").
  */
-function dibujarTextoCentrado(
-  page: PDFPage,
-  font: PDFFont,
-  texto: string,
-  caja: CajaPdf,
-  color: Color
-) {
+function dibujarTexto(page: PDFPage, font: PDFFont, texto: string, caja: CajaPdf, color: Color) {
   const tamanoMax = Math.min(caja.alto * 0.7, 36);
   const padding = caja.ancho * 0.05;
   let size = tamanoMax;
@@ -63,11 +67,19 @@ function dibujarTextoCentrado(
   }
 
   const altoTexto = font.heightAtSize(size);
-  const cx = caja.x + caja.ancho / 2;
   const cy = caja.y + caja.alto / 2;
 
+  let x: number;
+  if (caja.alineacion === "izquierda") {
+    x = caja.x + padding;
+  } else if (caja.alineacion === "derecha") {
+    x = caja.x + caja.ancho - padding - anchoTexto;
+  } else {
+    x = caja.x + caja.ancho / 2 - anchoTexto / 2;
+  }
+
   page.drawText(texto, {
-    x: cx - anchoTexto / 2,
+    x,
     y: cy - altoTexto / 2,
     size,
     font,
@@ -117,14 +129,14 @@ export async function generarDiplomaPdf(params: {
   // compuesta. Las fuentes estándar de pdf-lib (Helvetica/Times, WinAnsi)
   // no saben codificar el acento combinante suelto y truena "WinAnsi
   // cannot encode...". Normalizar a NFC lo compone antes de dibujar.
-  dibujarTextoCentrado(page, font, nombre.normalize("NFC"), cajaNombre, negro);
+  dibujarTexto(page, font, nombre.normalize("NFC"), cajaNombre, negro);
 
   if (cajaTitulo && tituloCurso) {
-    dibujarTextoCentrado(page, font, tituloCurso.normalize("NFC"), cajaTitulo, negro);
+    dibujarTexto(page, font, tituloCurso.normalize("NFC"), cajaTitulo, negro);
   }
 
   if (cajaFecha && fecha) {
-    dibujarTextoCentrado(page, font, fecha.normalize("NFC"), cajaFecha, negro);
+    dibujarTexto(page, font, fecha.normalize("NFC"), cajaFecha, negro);
   }
 
   if (cajaQr && qrPngBuffer) {
