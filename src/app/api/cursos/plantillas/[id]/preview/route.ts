@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generarDiplomaPdf, type CajaPdf } from "@/lib/diplomas/generar-diploma";
+import { generarDiplomaPdf, type CajaPdf, type FuenteId } from "@/lib/diplomas/generar-diploma";
 import { generarQrConCodigoPng, urlValidacion } from "@/lib/qr";
 
 /** PDF de muestra (texto de relleno) para revisar el resultado de las
@@ -37,6 +37,7 @@ export async function GET(
 
   const pdfBytes = await generarDiplomaPdf({
     plantillaBytes,
+    fuente: plantilla.fuente as FuenteId,
     cajaNombre: plantilla.caja_nombre as unknown as CajaPdf,
     cajaTitulo: plantilla.caja_titulo as unknown as CajaPdf | null,
     cajaFecha: plantilla.caja_fecha as unknown as CajaPdf | null,

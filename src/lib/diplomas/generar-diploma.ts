@@ -1,19 +1,42 @@
-import { PDFDocument, rgb, type PDFFont, type PDFPage, type Color } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type Color } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import fs from "node:fs";
 import path from "node:path";
+import type { FuenteId } from "./fuentes";
+
+export type { FuenteId } from "./fuentes";
+export { FUENTES } from "./fuentes";
 
 /** Rectángulo en puntos PDF (origen: esquina inferior izquierda de la página). */
 export type CajaPdf = { x: number; y: number; ancho: number; alto: number };
 
-let fuenteBytesCache: Buffer | null = null;
-function cargarFuenteBytes(): Buffer {
-  if (!fuenteBytesCache) {
-    fuenteBytesCache = fs.readFileSync(
-      path.join(process.cwd(), "public/fonts/eb-garamond.ttf")
-    );
+const ARCHIVO_POR_FUENTE: Partial<Record<FuenteId, string>> = {
+  eb_garamond: "eb-garamond.ttf",
+  montserrat: "montserrat.ttf",
+};
+
+const fuenteBytesCache = new Map<string, Buffer>();
+function cargarFuenteBytes(archivo: string): Buffer {
+  let bytes = fuenteBytesCache.get(archivo);
+  if (!bytes) {
+    bytes = fs.readFileSync(path.join(process.cwd(), "public/fonts", archivo));
+    fuenteBytesCache.set(archivo, bytes);
   }
-  return fuenteBytesCache;
+  return bytes;
+}
+
+async function embedFuente(pdfDoc: PDFDocument, fuenteId: FuenteId | null | undefined): Promise<PDFFont> {
+  if (fuenteId === "helvetica") return pdfDoc.embedFont(StandardFonts.Helvetica);
+  if (fuenteId === "times_roman") return pdfDoc.embedFont(StandardFonts.TimesRoman);
+
+  const archivo = ARCHIVO_POR_FUENTE[fuenteId ?? "eb_garamond"] ?? ARCHIVO_POR_FUENTE.eb_garamond!;
+  pdfDoc.registerFontkit(fontkit);
+  // subset:true tiene un bug real en pdf-lib — pierde glifos al recortar la
+  // fuente (letras normales como n/s/l/i/u/b desaparecían del diploma,
+  // aunque el texto extraído/copiado seguía viéndose correcto). Se
+  // incrusta la fuente completa; el costo en tamaño (~100-400KB) es
+  // irrelevante para un PDF de una sola página.
+  return pdfDoc.embedFont(cargarFuenteBytes(archivo), { subset: false });
 }
 
 /**
@@ -61,6 +84,7 @@ function dibujarTextoCentrado(
  */
 export async function generarDiplomaPdf(params: {
   plantillaBytes: Uint8Array;
+  fuente?: FuenteId | null;
   cajaNombre: CajaPdf;
   cajaTitulo?: CajaPdf | null;
   cajaFecha?: CajaPdf | null;
@@ -72,6 +96,7 @@ export async function generarDiplomaPdf(params: {
 }): Promise<Uint8Array> {
   const {
     plantillaBytes,
+    fuente,
     cajaNombre,
     cajaTitulo,
     cajaFecha,
@@ -83,8 +108,7 @@ export async function generarDiplomaPdf(params: {
   } = params;
 
   const pdfDoc = await PDFDocument.load(plantillaBytes);
-  pdfDoc.registerFontkit(fontkit);
-  const font = await pdfDoc.embedFont(cargarFuenteBytes(), { subset: true });
+  const font = await embedFuente(pdfDoc, fuente);
   const page = pdfDoc.getPages()[0];
   const negro = rgb(0.06, 0.09, 0.16); // #0f172a, mismo tono que el resto del sistema
 
@@ -112,7 +136,9 @@ export async function generarDiplomaPdf(params: {
 }
 
 /** Lee ancho/alto (en puntos) de la primera página de un PDF — se usa una
- * sola vez al subir una plantilla nueva, para que el picker sepa la escala. */
+ * sola vez al subir una plantilla nueva, para que el picker sepa la escala.
+ * También sirve para plantillas horizontales: no asume portrait, solo lee
+ * las dimensiones reales de la página. */
 export async function medirPaginaPdf(
   pdfBytes: Uint8Array
 ): Promise<{ ancho: number; alto: number }> {

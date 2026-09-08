@@ -397,6 +397,7 @@ export type Database = {
           caja_qr: Json | null
           caja_titulo: Json | null
           created_at: string
+          fuente: string
           id_plantilla: number
           nombre: string
           pdf_url: string
@@ -409,6 +410,7 @@ export type Database = {
           caja_qr?: Json | null
           caja_titulo?: Json | null
           created_at?: string
+          fuente?: string
           id_plantilla?: never
           nombre: string
           pdf_url: string
@@ -421,6 +423,7 @@ export type Database = {
           caja_qr?: Json | null
           caja_titulo?: Json | null
           created_at?: string
+          fuente?: string
           id_plantilla?: never
           nombre?: string
           pdf_url?: string

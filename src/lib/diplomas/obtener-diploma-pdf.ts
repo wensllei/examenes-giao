@@ -1,5 +1,5 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { generarDiplomaPdf, type CajaPdf } from "./generar-diploma";
+import { generarDiplomaPdf, type CajaPdf, type FuenteId } from "./generar-diploma";
 import { generarQrConCodigoPng, urlValidacion } from "@/lib/qr";
 
 /**
@@ -39,6 +39,7 @@ export async function generarPdfDeDiploma(
 
   const pdf = await generarDiplomaPdf({
     plantillaBytes,
+    fuente: plantilla.fuente as FuenteId,
     cajaNombre: plantilla.caja_nombre as unknown as CajaPdf,
     cajaTitulo: plantilla.caja_titulo as unknown as CajaPdf | null,
     cajaFecha: plantilla.caja_fecha as unknown as CajaPdf | null,

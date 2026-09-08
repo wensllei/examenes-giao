@@ -3,6 +3,7 @@
 import { useActionState, useRef } from "react";
 import { useFormToast } from "@/hooks/use-form-toast";
 import { subirPlantillaDiploma, type PlantillaFormState } from "./actions";
+import { FUENTES } from "@/lib/diplomas/fuentes";
 
 const initialState: PlantillaFormState = { error: null };
 
@@ -45,6 +46,24 @@ export function SubirPlantillaForm() {
           required
           className="text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
         />
+      </div>
+      <div className="flex flex-1 flex-col gap-1.5">
+        <label htmlFor="fuente" className="text-sm font-medium text-slate-700">
+          Tipografía
+        </label>
+        <select
+          id="fuente"
+          name="fuente"
+          defaultValue="eb_garamond"
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+        >
+          {FUENTES.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-slate-400">Se puede cambiar después desde el picker.</p>
       </div>
       <button
         type="submit"

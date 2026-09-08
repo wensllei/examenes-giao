@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionState, FormActionState } from "@/lib/action-state";
-import { medirPaginaPdf, type CajaPdf } from "@/lib/diplomas/generar-diploma";
+import { medirPaginaPdf, type CajaPdf, type FuenteId, FUENTES } from "@/lib/diplomas/generar-diploma";
+
+function esFuenteValida(v: string): v is FuenteId {
+  return FUENTES.some((f) => f.id === v);
+}
 
 export type PlantillaFormState = FormActionState;
 
@@ -36,11 +40,13 @@ export async function subirPlantillaDiploma(
 
   const nombre = String(formData.get("nombre") ?? "").trim();
   const archivo = formData.get("archivo");
+  const fuenteRaw = String(formData.get("fuente") ?? "eb_garamond");
 
   if (!nombre) return { error: "El nombre es obligatorio." };
   if (!(archivo instanceof File) || archivo.size === 0) {
     return { error: "Selecciona un archivo PDF." };
   }
+  if (!esFuenteValida(fuenteRaw)) return { error: "Tipografía inválida." };
 
   const supabase = createAdminClient();
 
@@ -76,6 +82,7 @@ export async function subirPlantillaDiploma(
       ancho_pt,
       alto_pt,
       caja_nombre: cajaNombreInicial,
+      fuente: fuenteRaw,
     })
     .select("id_plantilla")
     .single();
@@ -137,6 +144,7 @@ export async function guardarCajasPlantilla(
     caja_titulo: CajaPdf | null;
     caja_fecha: CajaPdf | null;
     caja_qr: CajaPdf | null;
+    fuente: FuenteId;
   }
 ): Promise<{ ok: boolean; error?: string }> {
   await requireAdmin();

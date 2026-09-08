@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/toast/toast-context";
 import { guardarCajasPlantilla } from "../../actions";
+import { FUENTES, type FuenteId } from "@/lib/diplomas/fuentes";
 import type { CajaPdf } from "@/lib/diplomas/generar-diploma";
 
 type Campo = "nombre" | "titulo" | "fecha" | "qr";
@@ -63,12 +64,14 @@ export function PlantillaPicker({
   anchoPt,
   altoPt,
   cajasIniciales,
+  fuenteInicial,
 }: {
   idPlantilla: number;
   pdfUrl: string;
   anchoPt: number;
   altoPt: number;
   cajasIniciales: Cajas;
+  fuenteInicial: FuenteId;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -80,6 +83,7 @@ export function PlantillaPicker({
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [campoActivo, setCampoActivo] = useState<Campo>("nombre");
   const [cajas, setCajas] = useState<Cajas>(cajasIniciales);
+  const [fuente, setFuente] = useState<FuenteId>(fuenteInicial);
   const [guardando, setGuardando] = useState(false);
   const [dibujo, setDibujo] = useState<{ x: number; y: number; ancho: number; alto: number } | null>(
     null
@@ -181,6 +185,7 @@ export function PlantillaPicker({
       caja_titulo: cajas.titulo,
       caja_fecha: cajas.fecha,
       caja_qr: cajas.qr,
+      fuente,
     });
     setGuardando(false);
     if (!r.ok) {
@@ -197,6 +202,23 @@ export function PlantillaPicker({
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor="fuente-picker" className="text-sm font-medium text-slate-700">
+          Tipografía:
+        </label>
+        <select
+          id="fuente-picker"
+          value={fuente}
+          onChange={(e) => setFuente(e.target.value as FuenteId)}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+        >
+          {FUENTES.map((f) => (
+            <option key={f.id} value={f.id}>
+              {f.label}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-medium text-slate-700">Editando caja:</p>
         {(Object.keys(CAMPO_LABEL) as Campo[]).map((campo) => (
