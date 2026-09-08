@@ -9,6 +9,7 @@ import {
   type CertificadoConEventos,
 } from "@/lib/exam/certificados";
 import { verificarFirmaCertificado } from "@/lib/exam/firma-certificado";
+import { verificarFirmaDiploma } from "@/lib/exam/firma-diploma";
 
 function formatFecha(iso: string | null) {
   if (!iso) return "—";
@@ -93,6 +94,16 @@ export default async function ValidarCertificadoPage({
         .maybeSingle()
     : { data: null };
 
+  // Un diploma de curso solo si no hubo match en certificados — los dos
+  // UUID son independientes, no puede haber colisión real entre tablas.
+  const { data: diploma } = !certificado && UUID_RE.test(codigo)
+    ? await supabase
+        .from("diplomas")
+        .select("*")
+        .eq("codigo_validacion", codigo)
+        .maybeSingle()
+    : { data: null };
+
   const { data: instituciones } = certificado
     ? await supabase
         .from("certificacion_instituciones")
@@ -129,22 +140,10 @@ export default async function ValidarCertificadoPage({
               Sistema de certificación
             </p>
             <h1 className="mt-1 text-center font-serif text-xl font-semibold uppercase tracking-wide text-slate-900">
-              Validación de certificado
+              {diploma ? "Validación de diploma" : "Validación de certificado"}
             </h1>
 
-            {!certificado ? (
-              <div className="mt-8 rounded-sm border border-red-300 bg-red-50 p-8 text-center">
-                <p className="text-3xl">✕</p>
-                <p className="mt-2 font-serif font-semibold text-red-800">
-                  Código de validación no reconocido
-                </p>
-                <p className="mx-auto mt-2 max-w-sm text-sm text-red-700">
-                  Este código no corresponde a ningún certificado emitido por
-                  INACIEP/GIAO. Si crees que esto es un error, contacta al
-                  equipo de INACIEP.
-                </p>
-              </div>
-            ) : (
+            {certificado ? (
               (() => {
                 const conEventos: CertificadoConEventos = {
                   certificado,
@@ -231,6 +230,70 @@ export default async function ValidarCertificadoPage({
                   </div>
                 );
               })()
+            ) : diploma ? (
+              (() => {
+                const integridad = verificarFirmaDiploma(diploma, diploma.firma_integridad);
+
+                return (
+                  <div className="mt-6 flex flex-col gap-6">
+                    {integridad === "alterada" && (
+                      <div className="rounded-sm border border-amber-400 bg-amber-50 p-4 text-center">
+                        <p className="font-serif text-sm font-semibold text-amber-800">
+                          ⚠ Los datos de este registro no coinciden con su
+                          firma original
+                        </p>
+                        <p className="mt-1 text-xs text-amber-700">
+                          Puede haber sido modificado fuera de los canales
+                          normales de INACIEP. Contacta al equipo antes de
+                          confiar en este resultado.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex justify-center">
+                      <div
+                        className="flex h-28 w-28 flex-col items-center justify-center rounded-full border-4 border-emerald-700 text-emerald-700"
+                        style={{ transform: "rotate(-8deg)" }}
+                      >
+                        <span className="text-3xl leading-none">✓</span>
+                        <span className="mt-1 text-center font-serif text-[10px] font-bold uppercase leading-tight tracking-wide">
+                          Válido
+                        </span>
+                      </div>
+                    </div>
+
+                    <dl className="px-2 sm:px-6">
+                      <Dato etiqueta="Nombre del titular" destacado>
+                        {diploma.nombre_impreso}
+                      </Dato>
+                      <Dato etiqueta="Curso">{diploma.titulo_curso_impreso}</Dato>
+                      <Dato etiqueta="Fecha de emisión">
+                        {formatFecha(diploma.emitido_en)}
+                      </Dato>
+                    </dl>
+
+                    {integridad === "valida" && (
+                      <p className="flex items-center justify-center gap-1.5 text-center text-xs text-emerald-700">
+                        <span aria-hidden>🔒</span>
+                        Documento con firma de integridad verificada por
+                        INACIEP
+                      </p>
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
+              <div className="mt-8 rounded-sm border border-red-300 bg-red-50 p-8 text-center">
+                <p className="text-3xl">✕</p>
+                <p className="mt-2 font-serif font-semibold text-red-800">
+                  Código de validación no reconocido
+                </p>
+                <p className="mx-auto mt-2 max-w-sm text-sm text-red-700">
+                  Este código no corresponde a ningún certificado ni diploma
+                  emitido por INACIEP/GIAO. Si crees que esto es un error,
+                  contacta al equipo de INACIEP.
+                </p>
+              </div>
             )}
 
             <div className="mt-8 border-t border-slate-200 pt-4 text-center">

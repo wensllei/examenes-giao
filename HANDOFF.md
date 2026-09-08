@@ -936,6 +936,92 @@ descarga individual (modal en `/admin/certificados`) como la descarga
 masiva en ZIP usan esta misma función — no hay ninguna ruta que siga
 generando el QR "pelón" (sin código) para certificados.
 
+## 20. Módulo Cursos — diplomas PDF automáticos, flujo manual (2026-09-07)
+
+**No confundir con la "plataforma de cursos" (video/diapositivas) descrita
+como visión a futuro en la sección 18** — esto es algo mucho más chico y ya
+construido: un curso simple (sin video, sin lecciones) cuyo único
+propósito es generar diplomas en PDF con el nombre del participante
+impreso automáticamente. Completamente independiente del sistema de
+certificaciones/certificados (esos se siguen imprimiendo físicamente).
+
+**Alcance de esta entrega — solo el flujo MANUAL** (confirmado con el
+usuario): un curso no tiene examen asociado; el admin agrega participantes
+a mano o por Excel, selecciona a quién generarle diploma, y lo descarga.
+**Explícitamente fuera de esta entrega** (documentado para no perderlo, no
+empezar sin que el usuario lo pida): emisión automática de diploma cuando
+un examen ligado a un curso se aprueba — requeriría volver opcional
+`examenes.parent_cert` (hoy `NOT NULL`) y tocar `marcarAprobado`/
+`aprobarYNotificar`/la vista "Revisar antes de aprobar", con riesgo real
+de afectar el flujo de certificados ya en producción.
+
+**Modelo de datos** (migración `0019_cursos_diplomas.sql`):
+- `plantillas_diploma`: el PDF en blanco (bucket público
+  `plantillas-diploma`, sin datos personales) + 4 cajas en puntos PDF
+  (`caja_nombre` obligatoria, `caja_titulo`/`caja_fecha`/`caja_qr`
+  opcionales) guardadas como `jsonb {x,y,ancho,alto}`. Reutilizable entre
+  varios cursos — solo cambia el título del curso y el nombre de cada
+  participante.
+- `cursos`: título, descripción, `parent_plantilla`, y
+  `validado_por_inaciep` (boolean) — si está activo, cada diploma emitido
+  lleva un `codigo_validacion` UUID propio + QR impreso + aparece en
+  `/validar`; si no, se genera sin nada de eso.
+- `curso_participantes`: nombre/email/notas, sin los campos de pago/estado
+  de examen que sí tiene `participantes` (cursos no cobran ni toman examen
+  en esta entrega).
+- `diplomas`: snapshot al momento de emitir (`nombre_impreso`,
+  `titulo_curso_impreso`) + `codigo_validacion`/`firma_integridad`
+  opcionales — `unique(parent_curso_part)`: re-generar un diploma hace
+  `update`, no duplica, y **conserva el mismo código de validación** entre
+  re-emisiones (no tiene sentido invalidar el QR de un diploma ya impreso
+  solo porque se corrigió el nombre).
+
+**El PDF final nunca se guarda en ningún lado** — se genera al vuelo en
+cada descarga (`src/lib/diplomas/obtener-diploma-pdf.ts` →
+`generarDiplomaPdf()` en `src/lib/diplomas/generar-diploma.ts`), mismo
+criterio que el QR de certificados (que tampoco se persiste como archivo).
+Motor: `pdf-lib` + `@pdf-lib/fontkit` (puro JS, sin binarios nativos —
+mismo criterio que evitó el bug de fuentes en Vercel serverless de la
+sección 19) incrusta la fuente **EB Garamond** (OFL, descargada igual que
+Roboto Mono) y centra cada texto dentro de su caja reduciendo el tamaño de
+fuente si no cabe a lo ancho (`heightAtSize`/mitad de caja — aproximación
+estándar, no pixel-perfecta pero suficiente para un diploma). La caja QR
+reutiliza `generarQrConCodigoPng()`/`urlValidacion()` de `src/lib/qr.ts`
+tal cual, sin modificarlas — confirmado genérico, no depende de la tabla
+`certificados`.
+
+**Picker visual de cajas** (`/admin/cursos/plantillas/[id]/picker`): usa
+`pdfjs-dist` — **solo corre en el navegador del admin**, nunca en el
+servidor, precisamente para no repetir el problema de fuentes/fontconfig
+en serverless. Renderiza la plantilla en un `<canvas>`, el admin dibuja un
+rectángulo por campo con clic+arrastre, y esas coordenadas de píxel se
+convierten a puntos PDF con el factor de escala conocido
+(`ancho_pt / canvasWidthPx`, invirtiendo el eje Y porque PDF crece hacia
+arriba y el canvas hacia abajo). El worker de pdf.js
+(`pdf.worker.min.mjs`) está copiado a mano en `public/pdfjs/` — **si se
+actualiza la versión de `pdfjs-dist` en `package.json`, hay que volver a
+copiar ese archivo** desde `node_modules/pdfjs-dist/build/`, si no el
+picker deja de renderizar (no hay build step automático para esto).
+
+**Validador (`/validar/[codigo]`)**: si el UUID no matchea ningún
+`certificados`, prueba `diplomas` — son tablas independientes con UUIDs
+propios, sin riesgo real de colisión. El bloque de resultado de un diploma
+es más simple que el de un certificado (nombre, curso, fecha de emisión —
+sin folio/vigencia/cronología, conceptos que no aplican). Firma de
+integridad propia en `src/lib/exam/firma-diploma.ts`
+(`calcularFirmaDiploma`/`verificarFirmaDiploma`), mismo patrón HMAC que
+`firma-certificado.ts`, reutilizando la misma variable de entorno
+`CERTIFICADO_FIRMA_SECRET` (el payload distinto ya separa el dominio de
+las dos firmas).
+
+**UI de administración**: `/admin/cursos` (listado), `/admin/cursos/nuevo`
+y `/editar` (form con `<select>` de plantilla existente),
+`/admin/cursos/[id]` (detalle: participantes + checkboxes + "Generar
+diplomas" + descarga individual/ZIP), `/admin/cursos/[id]/importar`
+(mismo parser de Excel que exámenes, adaptado a `curso_participantes`, sin
+la parte de credenciales/email que no aplica aquí), `/admin/cursos/plantillas`
+(biblioteca de plantillas reutilizables + su picker).
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
@@ -972,3 +1058,10 @@ generando el QR "pelón" (sin código) para certificados.
     ver sección 19, "Pendiente: firma digital real / PKI". Decisión
     institucional/legal tanto como técnica, no empezar sin que el usuario
     lo pida.
+16. ~~Módulo Cursos con diplomas PDF automáticos — flujo manual~~ **Hecho
+    (2026-09-07)** — ver sección 20.
+17. **Nuevo (2026-09-07):** integración Cursos ↔ Exámenes — diploma
+    automático al aprobar un examen ligado a un curso. Requiere volver
+    opcional `examenes.parent_cert` y tocar el flujo de aprobación de
+    certificados ya en producción — ver sección 20, "Explícitamente fuera
+    de esta entrega". No empezar sin que el usuario lo pida.

@@ -267,6 +267,166 @@ export type Database = {
           },
         ]
       }
+      cursos: {
+        Row: {
+          activo: boolean
+          created_at: string
+          descripcion: string | null
+          id_curso: number
+          parent_plantilla: number | null
+          titulo: string
+          validado_por_inaciep: boolean
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          descripcion?: string | null
+          id_curso?: never
+          parent_plantilla?: number | null
+          titulo: string
+          validado_por_inaciep?: boolean
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          descripcion?: string | null
+          id_curso?: never
+          parent_plantilla?: number | null
+          titulo?: string
+          validado_por_inaciep?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cursos_parent_plantilla_fkey"
+            columns: ["parent_plantilla"]
+            isOneToOne: false
+            referencedRelation: "plantillas_diploma"
+            referencedColumns: ["id_plantilla"]
+          },
+        ]
+      }
+      curso_participantes: {
+        Row: {
+          created_at: string
+          email: string
+          id_participante: number
+          nombre: string
+          notas: string | null
+          parent_curso: number
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id_participante?: never
+          nombre: string
+          notas?: string | null
+          parent_curso: number
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id_participante?: never
+          nombre?: string
+          notas?: string | null
+          parent_curso?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curso_participantes_parent_curso_fkey"
+            columns: ["parent_curso"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id_curso"]
+          },
+        ]
+      }
+      diplomas: {
+        Row: {
+          codigo_validacion: string | null
+          emitido_en: string
+          firma_integridad: string | null
+          id_diploma: number
+          nombre_impreso: string
+          parent_curso: number
+          parent_curso_part: number
+          titulo_curso_impreso: string
+        }
+        Insert: {
+          codigo_validacion?: string | null
+          emitido_en?: string
+          firma_integridad?: string | null
+          id_diploma?: never
+          nombre_impreso: string
+          parent_curso: number
+          parent_curso_part: number
+          titulo_curso_impreso: string
+        }
+        Update: {
+          codigo_validacion?: string | null
+          emitido_en?: string
+          firma_integridad?: string | null
+          id_diploma?: never
+          nombre_impreso?: string
+          parent_curso?: number
+          parent_curso_part?: number
+          titulo_curso_impreso?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diplomas_parent_curso_fkey"
+            columns: ["parent_curso"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id_curso"]
+          },
+          {
+            foreignKeyName: "diplomas_parent_curso_part_fkey"
+            columns: ["parent_curso_part"]
+            isOneToOne: true
+            referencedRelation: "curso_participantes"
+            referencedColumns: ["id_participante"]
+          },
+        ]
+      }
+      plantillas_diploma: {
+        Row: {
+          alto_pt: number
+          ancho_pt: number
+          caja_fecha: Json | null
+          caja_nombre: Json
+          caja_qr: Json | null
+          caja_titulo: Json | null
+          created_at: string
+          id_plantilla: number
+          nombre: string
+          pdf_url: string
+        }
+        Insert: {
+          alto_pt: number
+          ancho_pt: number
+          caja_fecha?: Json | null
+          caja_nombre: Json
+          caja_qr?: Json | null
+          caja_titulo?: Json | null
+          created_at?: string
+          id_plantilla?: never
+          nombre: string
+          pdf_url: string
+        }
+        Update: {
+          alto_pt?: number
+          ancho_pt?: number
+          caja_fecha?: Json | null
+          caja_nombre?: Json
+          caja_qr?: Json | null
+          caja_titulo?: Json | null
+          created_at?: string
+          id_plantilla?: never
+          nombre?: string
+          pdf_url?: string
+        }
+        Relationships: []
+      }
       encuestas: {
         Row: {
           activa: boolean

@@ -1,0 +1,54 @@
+import JSZip from "jszip";
+import { requireAdmin } from "@/lib/supabase/require-admin";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { generarPdfDeDiploma } from "@/lib/diplomas/obtener-diploma-pdf";
+
+/** Descarga masiva de diplomas ya generados — `?ids=1,2,3` (participantes
+ * seleccionados en la tabla del curso). Los que no tengan diploma emitido
+ * se omiten en silencio (el admin ya ve en la tabla cuáles faltan). */
+export async function GET(request: Request) {
+  await requireAdmin();
+
+  const idsParam = new URL(request.url).searchParams.get("ids");
+  const ids = (idsParam ?? "")
+    .split(",")
+    .map((s) => Number(s))
+    .filter((n) => !Number.isNaN(n));
+
+  if (ids.length === 0) {
+    return new Response("Selecciona al menos un participante.", { status: 400 });
+  }
+
+  const supabase = createAdminClient();
+  const zip = new JSZip();
+  const nombresUsados = new Set<string>();
+  let alguno = false;
+
+  for (const idParticipante of ids) {
+    const resultado = await generarPdfDeDiploma(supabase, idParticipante);
+    if (!resultado) continue;
+    alguno = true;
+
+    let nombre = resultado.nombreArchivo;
+    if (nombresUsados.has(nombre)) {
+      nombre = `${nombre.replace(/\.pdf$/, "")}-${idParticipante}.pdf`;
+    }
+    nombresUsados.add(nombre);
+    zip.file(nombre, resultado.pdf);
+  }
+
+  if (!alguno) {
+    return new Response("Ninguno de los seleccionados tiene diploma generado.", {
+      status: 404,
+    });
+  }
+
+  const buffer = await zip.generateAsync({ type: "nodebuffer" });
+
+  return new Response(new Uint8Array(buffer), {
+    headers: {
+      "Content-Type": "application/zip",
+      "Content-Disposition": `attachment; filename="diplomas.zip"`,
+    },
+  });
+}
