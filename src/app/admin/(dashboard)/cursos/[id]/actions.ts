@@ -17,9 +17,11 @@ export async function crearParticipanteCurso(
 ): Promise<ParticipanteCursoFormState> {
   await requireAdmin();
 
-  const nombre = String(formData.get("nombre") ?? "").trim();
+  // NFC: ver comentario en cursos/actions.ts — evita que acentos
+  // "descompuestos" rompan la generación del PDF del diploma.
+  const nombre = String(formData.get("nombre") ?? "").trim().normalize("NFC");
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const notas = String(formData.get("notas") ?? "").trim();
+  const notas = String(formData.get("notas") ?? "").trim().normalize("NFC");
 
   if (!nombre) return { error: "El nombre es obligatorio." };
   if (!email || !email.includes("@")) return { error: "Correo inválido." };

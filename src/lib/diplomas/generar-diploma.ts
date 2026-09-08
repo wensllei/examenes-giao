@@ -112,14 +112,19 @@ export async function generarDiplomaPdf(params: {
   const page = pdfDoc.getPages()[0];
   const negro = rgb(0.06, 0.09, 0.16); // #0f172a, mismo tono que el resto del sistema
 
-  dibujarTextoCentrado(page, font, nombre, cajaNombre, negro);
+  // NFC: algunos navegadores/teclados (ej. composición de acentos en Mac)
+  // guardan "o" + tilde combinante por separado (NFD) en vez de "ó" ya
+  // compuesta. Las fuentes estándar de pdf-lib (Helvetica/Times, WinAnsi)
+  // no saben codificar el acento combinante suelto y truena "WinAnsi
+  // cannot encode...". Normalizar a NFC lo compone antes de dibujar.
+  dibujarTextoCentrado(page, font, nombre.normalize("NFC"), cajaNombre, negro);
 
   if (cajaTitulo && tituloCurso) {
-    dibujarTextoCentrado(page, font, tituloCurso, cajaTitulo, negro);
+    dibujarTextoCentrado(page, font, tituloCurso.normalize("NFC"), cajaTitulo, negro);
   }
 
   if (cajaFecha && fecha) {
-    dibujarTextoCentrado(page, font, fecha, cajaFecha, negro);
+    dibujarTextoCentrado(page, font, fecha.normalize("NFC"), cajaFecha, negro);
   }
 
   if (cajaQr && qrPngBuffer) {

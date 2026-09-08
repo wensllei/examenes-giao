@@ -15,8 +15,11 @@ type CursoInput = {
 };
 
 function parseCursoInput(formData: FormData): CursoInput | { error: string } {
-  const titulo = String(formData.get("titulo") ?? "").trim();
-  const descripcion = String(formData.get("descripcion") ?? "").trim();
+  // NFC: evita que acentos escritos como "o" + tilde combinante suelta
+  // (algunos navegadores/teclados en Mac) rompan más adelante la
+  // generación del PDF del diploma (WinAnsi no sabe codificar eso).
+  const titulo = String(formData.get("titulo") ?? "").trim().normalize("NFC");
+  const descripcion = String(formData.get("descripcion") ?? "").trim().normalize("NFC");
   const plantillaRaw = String(formData.get("parent_plantilla") ?? "").trim();
   const validado_por_inaciep = formData.get("validado_por_inaciep") === "on";
 

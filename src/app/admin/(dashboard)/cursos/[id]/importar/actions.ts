@@ -69,7 +69,7 @@ export async function importarParticipantesCurso(
 
     for (const [header, valor] of Object.entries(row)) {
       const canonical = HEADER_MAP[normalizeHeader(header)];
-      if (canonical) fields[canonical] = String(valor ?? "").trim();
+      if (canonical) fields[canonical] = String(valor ?? "").trim().normalize("NFC");
     }
 
     if (!fields.nombre && !fields.email) return; // fila vacía
