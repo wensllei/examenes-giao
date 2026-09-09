@@ -342,6 +342,7 @@ export type Database = {
       }
       diplomas: {
         Row: {
+          codigo_diploma: string
           codigo_validacion: string | null
           emitido_en: string
           firma_integridad: string | null
@@ -352,6 +353,7 @@ export type Database = {
           titulo_curso_impreso: string
         }
         Insert: {
+          codigo_diploma?: string
           codigo_validacion?: string | null
           emitido_en?: string
           firma_integridad?: string | null
@@ -362,6 +364,7 @@ export type Database = {
           titulo_curso_impreso: string
         }
         Update: {
+          codigo_diploma?: string
           codigo_validacion?: string | null
           emitido_en?: string
           firma_integridad?: string | null

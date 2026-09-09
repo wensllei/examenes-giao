@@ -2,24 +2,25 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { generarDiplomaPdf, type CajaPdf, type FuenteId } from "./generar-diploma";
 import { generarQrConCodigoPng, urlValidacion } from "@/lib/qr";
 
+type FilaDiploma = {
+  id_diploma: number;
+  parent_curso: number;
+  nombre_impreso: string;
+  titulo_curso_impreso: string;
+  codigo_validacion: string | null;
+  emitido_en: string;
+};
+
 /**
- * Arma el PDF final de un diploma ya emitido (fila en `diplomas`) —
- * plantilla + datos guardados (nombre/título impresos, código de
- * validación si aplica). Se llama tanto para la descarga individual como
- * para el ZIP masivo; nunca se persiste el resultado.
+ * Arma el PDF final de un diploma ya emitido — plantilla + datos guardados
+ * (nombre/título impresos, código de validación si aplica). Se llama tanto
+ * para la descarga/vista individual como para el ZIP masivo; nunca se
+ * persiste el resultado.
  */
-export async function generarPdfDeDiploma(
+async function generarPdfDesdeFila(
   supabase: ReturnType<typeof createAdminClient>,
-  idCursoPart: number
+  diploma: FilaDiploma
 ): Promise<{ pdf: Uint8Array; nombreArchivo: string } | null> {
-  const { data: diploma } = await supabase
-    .from("diplomas")
-    .select("*")
-    .eq("parent_curso_part", idCursoPart)
-    .maybeSingle();
-
-  if (!diploma) return null;
-
   const { data: curso } = await supabase
     .from("cursos")
     .select("*, plantillas_diploma(*)")
@@ -58,4 +59,36 @@ export async function generarPdfDeDiploma(
     .toLowerCase()}.pdf`;
 
   return { pdf, nombreArchivo };
+}
+
+/** Para el ZIP masivo — selección hecha por el admin con checkboxes
+ * (ids internos de participante, nunca expuestos en una URL compartible). */
+export async function generarPdfDeDiploma(
+  supabase: ReturnType<typeof createAdminClient>,
+  idCursoPart: number
+): Promise<{ pdf: Uint8Array; nombreArchivo: string } | null> {
+  const { data: diploma } = await supabase
+    .from("diplomas")
+    .select("*")
+    .eq("parent_curso_part", idCursoPart)
+    .maybeSingle();
+
+  if (!diploma) return null;
+  return generarPdfDesdeFila(supabase, diploma);
+}
+
+/** Para la descarga/vista individual — por `codigo_diploma` (UUID), no por
+ * el id secuencial del participante. */
+export async function generarPdfDeDiplomaPorCodigo(
+  supabase: ReturnType<typeof createAdminClient>,
+  codigoDiploma: string
+): Promise<{ pdf: Uint8Array; nombreArchivo: string } | null> {
+  const { data: diploma } = await supabase
+    .from("diplomas")
+    .select("*")
+    .eq("codigo_diploma", codigoDiploma)
+    .maybeSingle();
+
+  if (!diploma) return null;
+  return generarPdfDesdeFila(supabase, diploma);
 }

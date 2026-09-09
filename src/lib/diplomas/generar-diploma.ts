@@ -12,13 +12,16 @@ export type Alineacion = "izquierda" | "centro" | "derecha";
 /** Rectángulo en puntos PDF (origen: esquina inferior izquierda de la
  * página). `alineacion` es horizontal — el texto siempre se centra
  * verticalmente dentro de la caja; por compatibilidad con cajas guardadas
- * antes de que existiera este campo, ausente = "centro". */
+ * antes de que existieran estos campos, ausentes = "centro" / autoajuste. */
 export type CajaPdf = {
   x: number;
   y: number;
   ancho: number;
   alto: number;
   alineacion?: Alineacion;
+  /** Tamaño de fuente en puntos — si no se da, se autoajusta a la altura de
+   * la caja. Aun dado, se reduce igual si el texto no cabe a lo ancho. */
+  tamanoFuente?: number;
 };
 
 const ARCHIVO_POR_FUENTE: Partial<Record<FuenteId, string>> = {
@@ -57,7 +60,7 @@ async function embedFuente(pdfDoc: PDFDocument, fuenteId: FuenteId | null | unde
  * horizontalmente según `caja.alineacion` (por defecto "centro").
  */
 function dibujarTexto(page: PDFPage, font: PDFFont, texto: string, caja: CajaPdf, color: Color) {
-  const tamanoMax = Math.min(caja.alto * 0.7, 36);
+  const tamanoMax = caja.tamanoFuente ?? Math.min(caja.alto * 0.7, 36);
   const padding = caja.ancho * 0.05;
   let size = tamanoMax;
   let anchoTexto = font.widthOfTextAtSize(texto, size);

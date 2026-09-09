@@ -4,13 +4,23 @@ import { useState } from "react";
 import Link from "next/link";
 import { AccionBoton } from "@/components/accion-boton";
 import { useToast } from "@/components/toast/toast-context";
-import { eliminarParticipanteCurso, generarDiplomasMasivo } from "./actions";
+import { useConfirmDialog } from "@/components/confirm-dialog/confirm-dialog-context";
+import {
+  eliminarParticipanteCurso,
+  generarDiplomasMasivo,
+  eliminarDiploma,
+  eliminarDiplomasMasivo,
+} from "./actions";
 
 export type FilaParticipanteCurso = {
   id_participante: number;
   nombre: string;
   email: string;
-  diploma: { emitido_en: string; codigo_validacion: string | null } | null;
+  diploma: {
+    codigo_diploma: string;
+    emitido_en: string;
+    codigo_validacion: string | null;
+  } | null;
 };
 
 export function CursoParticipantesTable({
@@ -24,7 +34,9 @@ export function CursoParticipantesTable({
 }) {
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
   const [generando, setGenerando] = useState(false);
+  const [eliminandoMasivo, setEliminandoMasivo] = useState(false);
   const { showToast } = useToast();
+  const { confirmar } = useConfirmDialog();
 
   function alternar(id: number) {
     setSeleccionados((prev) => {
@@ -60,6 +72,27 @@ export function CursoParticipantesTable({
     showToast(r.success ? "success" : "error", r.message ?? "");
   }
 
+  async function eliminarSeleccionados() {
+    if (seleccionados.size === 0) {
+      showToast("error", "Selecciona al menos un participante.");
+      return;
+    }
+    const ok = await confirmar(
+      `¿Eliminar los diplomas de ${seleccionados.size} participante(s) seleccionado(s)? Los que no tengan diploma generado se ignoran.`,
+      { peligroso: true }
+    );
+    if (!ok) return;
+    setEliminandoMasivo(true);
+    const r = await eliminarDiplomasMasivo(
+      idCurso,
+      Array.from(seleccionados),
+      { success: true, message: null },
+      new FormData()
+    );
+    setEliminandoMasivo(false);
+    showToast(r.success ? "success" : "error", r.message ?? "");
+  }
+
   const urlZip = `/api/cursos/${idCurso}/diplomas/zip?ids=${Array.from(seleccionados).join(",")}`;
 
   return (
@@ -86,12 +119,22 @@ export function CursoParticipantesTable({
             : `Generar diplomas (${seleccionados.size} seleccionado${seleccionados.size === 1 ? "" : "s"})`}
         </button>
         {seleccionados.size > 0 && (
-          <a
-            href={urlZip}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
-          >
-            Descargar PDFs (ZIP)
-          </a>
+          <>
+            <a
+              href={urlZip}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+            >
+              Descargar PDFs (ZIP)
+            </a>
+            <button
+              type="button"
+              disabled={eliminandoMasivo}
+              onClick={eliminarSeleccionados}
+              className="rounded-lg border border-red-300 px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {eliminandoMasivo ? "Eliminando…" : "Eliminar diplomas seleccionados"}
+            </button>
+          </>
         )}
       </div>
 
@@ -113,47 +156,68 @@ export function CursoParticipantesTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {participantes.map((p) => (
-              <tr key={p.id_participante}>
-                <td className="px-4 py-3">
-                  <input
-                    type="checkbox"
-                    checked={seleccionados.has(p.id_participante)}
-                    onChange={() => alternar(p.id_participante)}
-                    className="h-4 w-4 rounded border-slate-300"
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <div className="font-medium text-slate-900">{p.nombre}</div>
-                  <div className="text-xs text-slate-400">{p.email}</div>
-                </td>
-                <td className="px-4 py-3">
-                  {p.diploma ? (
-                    <a
-                      href={`/api/cursos/${idCurso}/diplomas/${p.id_participante}/pdf`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-medium text-[#0d1b42] hover:underline"
-                    >
-                      Descargar PDF
-                    </a>
-                  ) : (
-                    <span className="text-xs text-slate-400">Sin generar</span>
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center justify-end gap-3 text-xs">
-                    <AccionBoton
-                      action={eliminarParticipanteCurso.bind(null, idCurso, p.id_participante)}
-                      label="Eliminar"
-                      pendingLabel="Eliminando…"
-                      className="font-medium text-red-600 hover:underline"
-                      confirmMessage={`¿Eliminar a "${p.nombre}"? Si tenía diploma generado, se borra también.`}
+            {participantes.map((p) => {
+              const urlPdf = p.diploma
+                ? `/api/cursos/${idCurso}/diplomas/${p.diploma.codigo_diploma}/pdf`
+                : null;
+
+              return (
+                <tr key={p.id_participante}>
+                  <td className="px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={seleccionados.has(p.id_participante)}
+                      onChange={() => alternar(p.id_participante)}
+                      className="h-4 w-4 rounded border-slate-300"
                     />
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-medium text-slate-900">{p.nombre}</div>
+                    <div className="text-xs text-slate-400">{p.email}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    {urlPdf ? (
+                      <div className="flex items-center gap-3">
+                        <a
+                          href={`${urlPdf}?ver=1`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-medium text-slate-600 hover:underline"
+                        >
+                          Ver
+                        </a>
+                        <a
+                          href={urlPdf}
+                          className="text-xs font-medium text-[#0d1b42] hover:underline"
+                        >
+                          Descargar PDF
+                        </a>
+                        <AccionBoton
+                          action={eliminarDiploma.bind(null, idCurso, p.id_participante)}
+                          label="Eliminar diploma"
+                          pendingLabel="…"
+                          className="text-xs font-medium text-red-600 hover:underline"
+                          confirmMessage={`¿Eliminar el diploma de "${p.nombre}"? Se puede volver a generar cuando quieras.`}
+                        />
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400">Sin generar</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center justify-end gap-3 text-xs">
+                      <AccionBoton
+                        action={eliminarParticipanteCurso.bind(null, idCurso, p.id_participante)}
+                        label="Eliminar"
+                        pendingLabel="Eliminando…"
+                        className="font-medium text-red-600 hover:underline"
+                        confirmMessage={`¿Eliminar a "${p.nombre}"? Si tenía diploma generado, se borra también.`}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

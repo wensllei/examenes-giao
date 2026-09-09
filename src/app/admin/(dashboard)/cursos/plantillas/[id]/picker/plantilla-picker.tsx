@@ -175,10 +175,14 @@ export function PlantillaPicker({
       setDibujo(null);
       return;
     }
-    // Conserva la alineación si ya había una caja en este campo (redibujar
-    // no debería resetearla a "centro" cada vez).
-    const alineacionPrevia = cajas[campoActivo]?.alineacion ?? "centro";
-    const cajaPdf: CajaPdf = { ...pxACajaPdf(dibujo, escala, altoPt), alineacion: alineacionPrevia };
+    // Conserva alineación/tamaño si ya había una caja en este campo
+    // (redibujar no debería resetearlos cada vez).
+    const previa = cajas[campoActivo];
+    const cajaPdf: CajaPdf = {
+      ...pxACajaPdf(dibujo, escala, altoPt),
+      alineacion: previa?.alineacion ?? "centro",
+      tamanoFuente: previa?.tamanoFuente,
+    };
     setCajas((prev) => ({ ...prev, [campoActivo]: cajaPdf }));
     setDibujo(null);
   }
@@ -192,6 +196,15 @@ export function PlantillaPicker({
       const actual = prev[campoActivo];
       if (!actual) return prev;
       return { ...prev, [campoActivo]: { ...actual, alineacion } };
+    });
+  }
+
+  function cambiarTamanoFuente(valor: string) {
+    setCajas((prev) => {
+      const actual = prev[campoActivo];
+      if (!actual) return prev;
+      const n = valor === "" ? undefined : Number(valor);
+      return { ...prev, [campoActivo]: { ...actual, tamanoFuente: n } };
     });
   }
 
@@ -288,6 +301,20 @@ export function PlantillaPicker({
               </button>
             );
           })}
+          <label htmlFor="tamano-fuente" className="ml-4 text-sm font-medium text-slate-700">
+            Tamaño de letra:
+          </label>
+          <input
+            id="tamano-fuente"
+            type="number"
+            min={6}
+            max={72}
+            placeholder="auto"
+            value={cajas[campoActivo]?.tamanoFuente ?? ""}
+            onChange={(e) => cambiarTamanoFuente(e.target.value)}
+            className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          />
+          <span className="text-xs text-slate-400">pt (vacío = automático)</span>
         </div>
       )}
       <p className="text-xs text-slate-400">

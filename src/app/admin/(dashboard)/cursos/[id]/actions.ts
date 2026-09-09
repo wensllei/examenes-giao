@@ -175,3 +175,53 @@ export async function generarDiplomasMasivo(
     message: `${ok} de ${participantes.length} diploma(s) generado(s).`,
   };
 }
+
+export async function eliminarDiploma(
+  idCurso: number,
+  idParticipante: number,
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("diplomas")
+    .delete()
+    .eq("parent_curso_part", idParticipante);
+
+  revalidatePath(`/admin/cursos/${idCurso}`);
+
+  if (error) {
+    console.error("[eliminarDiploma]", error);
+    return { success: false, message: "No se pudo eliminar el diploma." };
+  }
+  return { success: true, message: "Diploma eliminado." };
+}
+
+export async function eliminarDiplomasMasivo(
+  idCurso: number,
+  idsParticipantes: number[],
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
+  await requireAdmin();
+
+  if (idsParticipantes.length === 0) {
+    return { success: false, message: "No seleccionaste ningún participante." };
+  }
+
+  const supabase = createAdminClient();
+  const { error, count } = await supabase
+    .from("diplomas")
+    .delete({ count: "exact" })
+    .in("parent_curso_part", idsParticipantes);
+
+  revalidatePath(`/admin/cursos/${idCurso}`);
+
+  if (error) {
+    console.error("[eliminarDiplomasMasivo]", error);
+    return { success: false, message: "No se pudieron eliminar los diplomas." };
+  }
+  return { success: true, message: `${count ?? 0} diploma(s) eliminado(s).` };
+}

@@ -23,7 +23,7 @@ export default async function CursoDetallePage({
 
   const { data: participantes } = await supabase
     .from("curso_participantes")
-    .select("id_participante, nombre, email, diplomas(emitido_en, codigo_validacion)")
+    .select("id_participante, nombre, email, diplomas(codigo_diploma, emitido_en, codigo_validacion)")
     .eq("parent_curso", idCurso)
     .order("created_at", { ascending: false });
 
@@ -33,6 +33,7 @@ export default async function CursoDetallePage({
     email: p.email,
     diploma: p.diplomas
       ? {
+          codigo_diploma: p.diplomas.codigo_diploma,
           emitido_en: p.diplomas.emitido_en,
           codigo_validacion: p.diplomas.codigo_validacion,
         }
