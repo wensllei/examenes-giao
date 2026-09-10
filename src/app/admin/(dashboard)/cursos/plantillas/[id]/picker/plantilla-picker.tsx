@@ -14,6 +14,7 @@ const ALINEACION_LABEL: Record<Alineacion, string> = {
 };
 
 type Campo = "nombre" | "titulo" | "fecha" | "qr";
+const CAMPOS: Campo[] = ["nombre", "titulo", "fecha", "qr"];
 
 const CAMPO_LABEL: Record<Campo, string> = {
   nombre: "Nombre del participante",
@@ -50,12 +51,15 @@ type Cajas = {
   qr: CajaPdf | null;
 };
 
+type CajaPx = { x: number; y: number; ancho: number; alto: number };
+type Esquina = "nw" | "ne" | "sw" | "se";
+type ModoArrastre = "dibujar" | "mover" | "redimensionar";
+type Clipboard = { ancho: number; alto: number; alineacion?: Alineacion; tamanoFuente?: number };
+
+const TOLERANCIA_ESQUINA = 9;
+
 /** px del canvas -> puntos PDF (origen inferior izquierda). */
-function pxACajaPdf(
-  rectPx: { x: number; y: number; ancho: number; alto: number },
-  escala: number,
-  altoPt: number
-): CajaPdf {
+function pxACajaPdf(rectPx: CajaPx, escala: number, altoPt: number): CajaPx {
   return {
     x: rectPx.x / escala,
     y: altoPt - (rectPx.y + rectPx.alto) / escala,
@@ -64,18 +68,28 @@ function pxACajaPdf(
   };
 }
 
-/** Puntos PDF -> px del canvas, para dibujar las cajas ya guardadas. */
-function cajaPdfAPx(
-  caja: CajaPdf,
-  escala: number,
-  altoPt: number
-): { x: number; y: number; ancho: number; alto: number } {
+/** Puntos PDF -> px del canvas. */
+function cajaPdfAPx(caja: CajaPx, escala: number, altoPt: number): CajaPx {
   return {
     x: caja.x * escala,
     y: (altoPt - caja.y - caja.alto) * escala,
     ancho: caja.ancho * escala,
     alto: caja.alto * escala,
   };
+}
+
+function puntoEnCaja(x: number, y: number, caja: CajaPx): boolean {
+  return x >= caja.x && x <= caja.x + caja.ancho && y >= caja.y && y <= caja.y + caja.alto;
+}
+
+function esquinaEnPunto(x: number, y: number, caja: CajaPx): Esquina | null {
+  const cerca = (px: number, py: number) =>
+    Math.abs(x - px) <= TOLERANCIA_ESQUINA && Math.abs(y - py) <= TOLERANCIA_ESQUINA;
+  if (cerca(caja.x, caja.y)) return "nw";
+  if (cerca(caja.x + caja.ancho, caja.y)) return "ne";
+  if (cerca(caja.x, caja.y + caja.alto)) return "sw";
+  if (cerca(caja.x + caja.ancho, caja.y + caja.alto)) return "se";
+  return null;
 }
 
 export function PlantillaPicker({
@@ -102,13 +116,20 @@ export function PlantillaPicker({
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [campoActivo, setCampoActivo] = useState<Campo>("nombre");
+  const [campoSeleccionado, setCampoSeleccionado] = useState<Campo | null>(null);
   const [cajas, setCajas] = useState<Cajas>(cajasIniciales);
   const [fuente, setFuente] = useState<FuenteId>(fuenteInicial);
   const [guardando, setGuardando] = useState(false);
-  const [dibujo, setDibujo] = useState<{ x: number; y: number; ancho: number; alto: number } | null>(
-    null
-  );
-  const arrastreRef = useRef<{ x: number; y: number } | null>(null);
+  const [clipboard, setClipboard] = useState<Clipboard | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; campo: Campo } | null>(null);
+  const [cajaTemporalPx, setCajaTemporalPx] = useState<CajaPx | null>(null);
+  const arrastreRef = useRef<{
+    modo: ModoArrastre;
+    campo: Campo;
+    esquina?: Esquina;
+    inicioPuntero: { x: number; y: number };
+    cajaOriginalPx: CajaPx;
+  } | null>(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -155,50 +176,166 @@ export function PlantillaPicker({
     };
   }, [pdfUrl, anchoPt]);
 
-  function onMouseDown(e: React.MouseEvent) {
+  // Suprimir/Retroceso elimina la caja seleccionada (si no se está
+  // escribiendo en un input/select — ahí Backspace debe borrar texto).
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      if (!campoSeleccionado || campoSeleccionado === "nombre") return;
+      const tag = (document.activeElement?.tagName ?? "").toUpperCase();
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      quitarCaja(campoSeleccionado);
+      setCampoSeleccionado(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campoSeleccionado]);
+
+  // Cierra el menú contextual al hacer clic en cualquier otro lugar.
+  useEffect(() => {
+    function cerrar() {
+      setMenu(null);
+    }
+    window.addEventListener("click", cerrar);
+    return () => window.removeEventListener("click", cerrar);
+  }, []);
+
+  function puntero(e: React.MouseEvent) {
     const rect = overlayRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    arrastreRef.current = { x, y };
-    setDibujo({ x, y, ancho: 0, alto: 0 });
+    if (!rect) return null;
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function onMouseDown(e: React.MouseEvent) {
+    if (e.button !== 0) return; // el clic derecho abre el menú contextual, no dibuja
+    const p = puntero(e);
+    if (!p) return;
+
+    // 1) ¿cae en una esquina o dentro de la caja ya seleccionada? -> redimensionar/mover esa misma.
+    if (campoSeleccionado) {
+      const cajaSel = cajas[campoSeleccionado];
+      if (cajaSel) {
+        const px = cajaPdfAPx(cajaSel, escala, altoPt);
+        const esquina = esquinaEnPunto(p.x, p.y, px);
+        if (esquina) {
+          arrastreRef.current = { modo: "redimensionar", campo: campoSeleccionado, esquina, inicioPuntero: p, cajaOriginalPx: px };
+          setCajaTemporalPx(px);
+          return;
+        }
+        if (puntoEnCaja(p.x, p.y, px)) {
+          arrastreRef.current = { modo: "mover", campo: campoSeleccionado, inicioPuntero: p, cajaOriginalPx: px };
+          setCajaTemporalPx(px);
+          return;
+        }
+      }
+    }
+
+    // 2) ¿cae dentro de cualquier otra caja existente? -> seleccionarla y empezar a moverla.
+    for (const campo of CAMPOS) {
+      const caja = cajas[campo];
+      if (!caja) continue;
+      const px = cajaPdfAPx(caja, escala, altoPt);
+      if (puntoEnCaja(p.x, p.y, px)) {
+        setCampoSeleccionado(campo);
+        setCampoActivo(campo);
+        arrastreRef.current = { modo: "mover", campo, inicioPuntero: p, cajaOriginalPx: px };
+        setCajaTemporalPx(px);
+        return;
+      }
+    }
+
+    // 3) área vacía -> deseleccionar y dibujar una caja nueva para el campo activo.
+    setCampoSeleccionado(null);
+    arrastreRef.current = {
+      modo: "dibujar",
+      campo: campoActivo,
+      inicioPuntero: p,
+      cajaOriginalPx: { x: p.x, y: p.y, ancho: 0, alto: 0 },
+    };
+    setCajaTemporalPx({ x: p.x, y: p.y, ancho: 0, alto: 0 });
   }
 
   function onMouseMove(e: React.MouseEvent) {
-    if (!arrastreRef.current) return;
-    const rect = overlayRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const inicio = arrastreRef.current;
-    setDibujo({
-      x: Math.min(inicio.x, x),
-      y: Math.min(inicio.y, y),
-      ancho: Math.abs(x - inicio.x),
-      alto: Math.abs(y - inicio.y),
-    });
+    const arrastre = arrastreRef.current;
+    if (!arrastre) return;
+    const p = puntero(e);
+    if (!p) return;
+    const dx = p.x - arrastre.inicioPuntero.x;
+    const dy = p.y - arrastre.inicioPuntero.y;
+    const o = arrastre.cajaOriginalPx;
+
+    if (arrastre.modo === "dibujar") {
+      setCajaTemporalPx({
+        x: Math.min(arrastre.inicioPuntero.x, p.x),
+        y: Math.min(arrastre.inicioPuntero.y, p.y),
+        ancho: Math.abs(dx),
+        alto: Math.abs(dy),
+      });
+      return;
+    }
+
+    if (arrastre.modo === "mover") {
+      setCajaTemporalPx({ x: o.x + dx, y: o.y + dy, ancho: o.ancho, alto: o.alto });
+      return;
+    }
+
+    // redimensionar — la esquina opuesta a la que se arrastra queda fija.
+    const MIN = 15;
+    let nx = o.x;
+    let ny = o.y;
+    let nw = o.ancho;
+    let nh = o.alto;
+    if (arrastre.esquina === "nw") {
+      nx = o.x + dx;
+      ny = o.y + dy;
+      nw = o.ancho - dx;
+      nh = o.alto - dy;
+    } else if (arrastre.esquina === "ne") {
+      ny = o.y + dy;
+      nw = o.ancho + dx;
+      nh = o.alto - dy;
+    } else if (arrastre.esquina === "sw") {
+      nx = o.x + dx;
+      nw = o.ancho - dx;
+      nh = o.alto + dy;
+    } else {
+      nw = o.ancho + dx;
+      nh = o.alto + dy;
+    }
+    if (nw < MIN) {
+      if (arrastre.esquina === "nw" || arrastre.esquina === "sw") nx = o.x + o.ancho - MIN;
+      nw = MIN;
+    }
+    if (nh < MIN) {
+      if (arrastre.esquina === "nw" || arrastre.esquina === "ne") ny = o.y + o.alto - MIN;
+      nh = MIN;
+    }
+    setCajaTemporalPx({ x: nx, y: ny, ancho: nw, alto: nh });
   }
 
   function onMouseUp() {
-    if (!arrastreRef.current || !dibujo) {
-      arrastreRef.current = null;
-      return;
-    }
+    const arrastre = arrastreRef.current;
     arrastreRef.current = null;
-    if (dibujo.ancho < 6 || dibujo.alto < 6) {
-      setDibujo(null);
+    if (!arrastre || !cajaTemporalPx) {
+      setCajaTemporalPx(null);
       return;
     }
-    // Conserva alineación/tamaño si ya había una caja en este campo
-    // (redibujar no debería resetearlos cada vez).
-    const previa = cajas[campoActivo];
+    if (arrastre.modo === "dibujar" && (cajaTemporalPx.ancho < 6 || cajaTemporalPx.alto < 6)) {
+      setCajaTemporalPx(null);
+      return;
+    }
+
+    const previa = cajas[arrastre.campo];
     const cajaPdf: CajaPdf = {
-      ...pxACajaPdf(dibujo, escala, altoPt),
+      ...pxACajaPdf(cajaTemporalPx, escala, altoPt),
       alineacion: previa?.alineacion ?? "centro",
       tamanoFuente: previa?.tamanoFuente,
     };
-    setCajas((prev) => ({ ...prev, [campoActivo]: cajaPdf }));
-    setDibujo(null);
+    setCajas((prev) => ({ ...prev, [arrastre.campo]: cajaPdf }));
+    if (arrastre.modo === "dibujar") setCampoSeleccionado(arrastre.campo);
+    setCajaTemporalPx(null);
   }
 
   function quitarCaja(campo: Exclude<Campo, "nombre">) {
@@ -220,6 +357,46 @@ export function PlantillaPicker({
       const n = valor === "" ? undefined : Number(valor);
       return { ...prev, [campoActivo]: { ...actual, tamanoFuente: n } };
     });
+  }
+
+  function copiarCaja(campo: Campo) {
+    const c = cajas[campo];
+    if (!c) return;
+    setClipboard({ ancho: c.ancho, alto: c.alto, alineacion: c.alineacion, tamanoFuente: c.tamanoFuente });
+    showToast("success", "Caja copiada — usa \"Pegar\" en otro campo para aplicar el mismo tamaño.");
+  }
+
+  function cortarCaja(campo: Campo) {
+    copiarCaja(campo);
+    if (campo !== "nombre") {
+      quitarCaja(campo);
+      if (campoSeleccionado === campo) setCampoSeleccionado(null);
+    }
+  }
+
+  function pegarEnCaja(campo: Campo) {
+    if (!clipboard) return;
+    setCajas((prev) => {
+      const actual = prev[campo];
+      const base = actual ?? {
+        x: (anchoPt - clipboard.ancho) / 2,
+        y: (altoPt - clipboard.alto) / 2,
+        ancho: clipboard.ancho,
+        alto: clipboard.alto,
+      };
+      return {
+        ...prev,
+        [campo]: {
+          ...base,
+          ancho: clipboard.ancho,
+          alto: clipboard.alto,
+          alineacion: clipboard.alineacion,
+          tamanoFuente: clipboard.tamanoFuente,
+        },
+      };
+    });
+    setCampoActivo(campo);
+    setCampoSeleccionado(campo);
   }
 
   async function guardar(previsualizar = false) {
@@ -265,11 +442,14 @@ export function PlantillaPicker({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-medium text-slate-700">Editando caja:</p>
-        {(Object.keys(CAMPO_LABEL) as Campo[]).map((campo) => (
+        {CAMPOS.map((campo) => (
           <button
             key={campo}
             type="button"
-            onClick={() => setCampoActivo(campo)}
+            onClick={() => {
+              setCampoActivo(campo);
+              setCampoSeleccionado(cajas[campo] ? campo : null);
+            }}
             className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
               campoActivo === campo
                 ? "text-white"
@@ -288,7 +468,10 @@ export function PlantillaPicker({
         {campoActivo !== "nombre" && cajas[campoActivo] && (
           <button
             type="button"
-            onClick={() => quitarCaja(campoActivo)}
+            onClick={() => {
+              quitarCaja(campoActivo);
+              setCampoSeleccionado(null);
+            }}
             className="text-xs font-medium text-red-600 hover:underline"
           >
             Quitar esta caja
@@ -332,7 +515,11 @@ export function PlantillaPicker({
         </div>
       )}
       <p className="text-xs text-slate-400">
-        Haz clic y arrastra sobre el PDF para dibujar dónde va &quot;{CAMPO_LABEL[campoActivo]}&quot;. Dentro de la caja, el texto se alinea como elijas arriba (siempre centrado verticalmente). El texto de muestra dentro de cada caja es una aproximación (la fuente del navegador no es igual a la del PDF) — usa &quot;Guardar y ver vista previa&quot; para el resultado exacto.
+        Haz clic y arrastra sobre un área vacía para dibujar una caja nueva
+        para el campo activo. Haz clic sobre una caja ya dibujada para
+        seleccionarla — luego arrástrala para moverla, o sus esquinas para
+        redimensionarla. Con una caja seleccionada, Suprimir/Retroceso la
+        elimina; clic derecho abre copiar/cortar/pegar/eliminar.
       </p>
 
       <div className="relative inline-block self-start rounded-lg border border-slate-300 bg-slate-100">
@@ -346,25 +533,29 @@ export function PlantillaPicker({
         {!cargando && !errorCarga && (
           <div
             ref={overlayRef}
-            className="absolute inset-0 cursor-crosshair"
+            className="absolute inset-0 cursor-crosshair select-none"
             onMouseDown={onMouseDown}
             onMouseMove={onMouseMove}
             onMouseUp={onMouseUp}
+            onMouseLeave={onMouseUp}
           >
-            {(Object.keys(CAMPO_LABEL) as Campo[]).map((campo) => {
+            {CAMPOS.map((campo) => {
+              const enArrastre = arrastreRef.current?.campo === campo && cajaTemporalPx;
               const caja = cajas[campo];
-              if (!caja) return null;
-              const px = cajaPdfAPx(caja, escala, altoPt);
+              if (!caja && !enArrastre) return null;
+              const px = enArrastre ? cajaTemporalPx! : cajaPdfAPx(caja!, escala, altoPt);
+              const seleccionada = campoSeleccionado === campo;
 
               // Aproxima el tamaño de letra que usaría el PDF (mismo cálculo
               // que el autoajuste del servidor si no hay tamaño fijado),
               // convertido de puntos PDF a px del canvas con la escala.
-              const tamanoPt = caja.tamanoFuente ?? Math.min(caja.alto * 0.7, 36);
+              const cajaParaEstilo = caja ?? { alineacion: undefined, tamanoFuente: undefined };
+              const tamanoPt = cajaParaEstilo.tamanoFuente ?? Math.min(px.alto * 0.7, 36);
               const tamanoPx = Math.max(8, tamanoPt * escala);
               const justify =
-                caja.alineacion === "izquierda"
+                cajaParaEstilo.alineacion === "izquierda"
                   ? "flex-start"
-                  : caja.alineacion === "derecha"
+                  : cajaParaEstilo.alineacion === "derecha"
                     ? "flex-end"
                     : "center";
 
@@ -380,8 +571,16 @@ export function PlantillaPicker({
                     borderColor: CAMPO_COLOR[campo],
                     backgroundColor: `${CAMPO_COLOR[campo]}22`,
                     justifyContent: justify,
+                    cursor: seleccionada ? "move" : "pointer",
                   }}
                   title={CAMPO_LABEL[campo]}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    if (!cajas[campo]) return;
+                    setCampoSeleccionado(campo);
+                    setCampoActivo(campo);
+                    setMenu({ x: e.clientX, y: e.clientY, campo });
+                  }}
                 >
                   {campo === "qr" ? (
                     <span
@@ -391,10 +590,8 @@ export function PlantillaPicker({
                       QR
                     </span>
                   ) : (
-                    <span
-                      style={{ fontSize: tamanoPx, color: CAMPO_COLOR[campo], lineHeight: 1 }}
-                    >
-                      {TEXTO_MUESTRA[campo]}
+                    <span style={{ fontSize: tamanoPx, color: CAMPO_COLOR[campo], lineHeight: 1 }}>
+                      {TEXTO_MUESTRA[campo as Exclude<Campo, "qr">]}
                     </span>
                   )}
                   <span
@@ -403,24 +600,83 @@ export function PlantillaPicker({
                   >
                     {CAMPO_LABEL[campo]}
                   </span>
+                  {seleccionada &&
+                    !enArrastre &&
+                    (["nw", "ne", "sw", "se"] as Esquina[]).map((esquina) => (
+                      <div
+                        key={esquina}
+                        className="absolute h-2.5 w-2.5 rounded-full border border-white"
+                        style={{
+                          backgroundColor: CAMPO_COLOR[campo],
+                          left: esquina === "nw" || esquina === "sw" ? -5 : undefined,
+                          right: esquina === "ne" || esquina === "se" ? -5 : undefined,
+                          top: esquina === "nw" || esquina === "ne" ? -5 : undefined,
+                          bottom: esquina === "sw" || esquina === "se" ? -5 : undefined,
+                          cursor:
+                            esquina === "nw" || esquina === "se" ? "nwse-resize" : "nesw-resize",
+                        }}
+                      />
+                    ))}
                 </div>
               );
             })}
-            {dibujo && (
-              <div
-                className="absolute border-2 border-dashed"
-                style={{
-                  left: dibujo.x,
-                  top: dibujo.y,
-                  width: dibujo.ancho,
-                  height: dibujo.alto,
-                  borderColor: CAMPO_COLOR[campoActivo],
-                }}
-              />
-            )}
           </div>
         )}
       </div>
+
+      {menu && (
+        <div
+          className="fixed z-50 w-44 rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
+          style={{ left: menu.x, top: menu.y }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              copiarCaja(menu.campo);
+              setMenu(null);
+            }}
+            className="block w-full px-4 py-1.5 text-left text-slate-700 hover:bg-slate-100"
+          >
+            Copiar
+          </button>
+          <button
+            type="button"
+            disabled={menu.campo === "nombre"}
+            onClick={() => {
+              cortarCaja(menu.campo);
+              setMenu(null);
+            }}
+            className="block w-full px-4 py-1.5 text-left text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+          >
+            Cortar
+          </button>
+          <button
+            type="button"
+            disabled={!clipboard}
+            onClick={() => {
+              pegarEnCaja(menu.campo);
+              setMenu(null);
+            }}
+            className="block w-full px-4 py-1.5 text-left text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+          >
+            Pegar
+          </button>
+          <div className="my-1 border-t border-slate-100" />
+          <button
+            type="button"
+            disabled={menu.campo === "nombre"}
+            onClick={() => {
+              if (menu.campo !== "nombre") quitarCaja(menu.campo);
+              if (campoSeleccionado === menu.campo) setCampoSeleccionado(null);
+              setMenu(null);
+            }}
+            className="block w-full px-4 py-1.5 text-left text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+          >
+            Eliminar caja
+          </button>
+        </div>
+      )}
 
       <div className="flex items-center gap-3">
         <button
