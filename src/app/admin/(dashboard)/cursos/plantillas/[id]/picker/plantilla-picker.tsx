@@ -113,6 +113,7 @@ export function PlantillaPicker({
   const router = useRouter();
 
   const [escala, setEscala] = useState(1);
+  const [zoom, setZoom] = useState(1);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [campoActivo, setCampoActivo] = useState<Campo>("nombre");
@@ -130,34 +131,46 @@ export function PlantillaPicker({
     inicioPuntero: { x: number; y: number };
     cajaOriginalPx: CajaPx;
   } | null>(null);
+  // Documento/página de pdf.js ya cargados — se guardan para poder
+  // re-renderizar a otra escala (zoom) sin volver a descargar el PDF.
+  const paginaPdfRef = useRef<import("pdfjs-dist").PDFPageProxy | null>(null);
+  const escalaBaseRef = useRef(1);
+
+  /** Rasteriza la página al canvas con la escala dada (px por punto PDF). */
+  async function dibujarPagina(scale: number) {
+    const page = paginaPdfRef.current;
+    const canvas = canvasRef.current;
+    if (!page || !canvas) return;
+    const viewport = page.getViewport({ scale });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+    setEscala(scale);
+  }
 
   useEffect(() => {
     let cancelado = false;
 
-    async function render() {
+    async function cargar() {
       try {
         const pdfjsLib = await import("pdfjs-dist");
         pdfjsLib.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
 
         const pdf = await pdfjsLib.getDocument({ url: pdfUrl }).promise;
         const page = await pdf.getPage(1);
+        if (cancelado) return;
+        paginaPdfRef.current = page;
 
         // Ancho de despliegue fijo — cómodo en pantalla, y de ahí sale la
-        // escala px/punto-PDF que se usa para convertir coordenadas.
+        // escala px/punto-PDF base (100% de zoom) que se usa para convertir
+        // coordenadas.
         const anchoDeseado = Math.min(900, anchoPt * 1.3);
-        const s = anchoDeseado / anchoPt;
-        const viewport = page.getViewport({ scale: s });
+        escalaBaseRef.current = anchoDeseado / anchoPt;
 
-        const canvas = canvasRef.current;
-        if (!canvas || cancelado) return;
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-
-        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
+        await dibujarPagina(escalaBaseRef.current * zoom);
         if (cancelado) return;
-        setEscala(s);
         setCargando(false);
       } catch (err) {
         console.error("[PlantillaPicker] render", err);
@@ -170,11 +183,28 @@ export function PlantillaPicker({
       }
     }
 
-    render();
+    cargar();
     return () => {
       cancelado = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pdfUrl, anchoPt]);
+
+  // Re-rasteriza al cambiar el zoom — no vuelve a descargar el PDF, solo
+  // re-renderiza la página ya cargada a la nueva escala (se ve nítido en
+  // vez de estirado, a diferencia de un CSS transform: scale).
+  useEffect(() => {
+    if (cargando || !paginaPdfRef.current) return;
+    dibujarPagina(escalaBaseRef.current * zoom);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zoom]);
+
+  function acercar() {
+    setZoom((z) => Math.min(3, Math.round((z + 0.2) * 10) / 10));
+  }
+  function alejar() {
+    setZoom((z) => Math.max(0.4, Math.round((z - 0.2) * 10) / 10));
+  }
 
   // Suprimir/Retroceso elimina la caja seleccionada (si no se está
   // escribiendo en un input/select — ahí Backspace debe borrar texto).
@@ -522,7 +552,41 @@ export function PlantillaPicker({
         elimina; clic derecho abre copiar/cortar/pegar/eliminar.
       </p>
 
-      <div className="relative inline-block self-start rounded-lg border border-slate-300 bg-slate-100">
+      {!cargando && !errorCarga && (
+        <div className="flex items-center gap-2 self-start">
+          <button
+            type="button"
+            onClick={alejar}
+            disabled={zoom <= 0.4}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            −
+          </button>
+          <span className="w-12 text-center text-xs text-slate-500">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={acercar}
+            disabled={zoom >= 3}
+            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-300 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            +
+          </button>
+          {zoom !== 1 && (
+            <button
+              type="button"
+              onClick={() => setZoom(1)}
+              className="text-xs font-medium text-slate-400 hover:text-slate-600"
+            >
+              Restablecer
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="max-h-[75vh] max-w-full self-start overflow-auto rounded-lg border border-slate-300 bg-slate-100">
+       <div className="relative inline-block">
         {cargando && (
           <div className="flex h-96 w-[600px] items-center justify-center text-sm text-slate-400">
             Cargando PDF…
@@ -602,10 +666,10 @@ export function PlantillaPicker({
                   </span>
                   {(seleccionada || enArrastre) && (
                     <span
-                      className="absolute -bottom-4 right-0 whitespace-nowrap text-[9px] font-semibold"
-                      style={{ color: CAMPO_COLOR[campo] }}
+                      className="absolute -bottom-6 right-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold text-white shadow"
+                      style={{ backgroundColor: CAMPO_COLOR[campo] }}
                     >
-                      {Math.round(px.ancho / escala)} × {Math.round(px.alto / escala)} pt
+                      {Math.round(px.ancho / escala)}x{Math.round(px.alto / escala)}
                     </span>
                   )}
                   {seleccionada &&
@@ -630,6 +694,7 @@ export function PlantillaPicker({
             })}
           </div>
         )}
+       </div>
       </div>
 
       {menu && (
