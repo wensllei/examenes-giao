@@ -600,6 +600,14 @@ export function PlantillaPicker({
                   >
                     {CAMPO_LABEL[campo]}
                   </span>
+                  {(seleccionada || enArrastre) && (
+                    <span
+                      className="absolute -bottom-4 right-0 whitespace-nowrap text-[9px] font-semibold"
+                      style={{ color: CAMPO_COLOR[campo] }}
+                    >
+                      {Math.round(px.ancho / escala)} × {Math.round(px.alto / escala)} pt
+                    </span>
+                  )}
                   {seleccionada &&
                     !enArrastre &&
                     (["nw", "ne", "sw", "se"] as Esquina[]).map((esquina) => (
