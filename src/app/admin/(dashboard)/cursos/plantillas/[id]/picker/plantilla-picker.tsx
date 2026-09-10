@@ -29,6 +29,20 @@ const CAMPO_COLOR: Record<Campo, string> = {
   qr: "#7a1730",
 };
 
+/** Texto de muestra dentro de cada caja — nombre genérico para probar el
+ * posicionamiento sin tener que abrir la vista previa del PDF cada vez.
+ * Es una aproximación (fuente del navegador, no la del PDF): sirve para
+ * ubicar, no para ver el resultado pixel-perfecto — para eso está
+ * "Guardar y ver vista previa". */
+const TEXTO_MUESTRA: Record<Exclude<Campo, "qr">, string> = {
+  nombre: "Juan Pérez López",
+  titulo: "Título del curso de ejemplo",
+  fecha: new Date().toLocaleDateString("es-MX", {
+    dateStyle: "long",
+    timeZone: "America/Mexico_City",
+  }),
+};
+
 type Cajas = {
   nombre: CajaPdf;
   titulo: CajaPdf | null;
@@ -318,7 +332,7 @@ export function PlantillaPicker({
         </div>
       )}
       <p className="text-xs text-slate-400">
-        Haz clic y arrastra sobre el PDF para dibujar dónde va &quot;{CAMPO_LABEL[campoActivo]}&quot;. Dentro de la caja, el texto se alinea como elijas arriba (siempre centrado verticalmente).
+        Haz clic y arrastra sobre el PDF para dibujar dónde va &quot;{CAMPO_LABEL[campoActivo]}&quot;. Dentro de la caja, el texto se alinea como elijas arriba (siempre centrado verticalmente). El texto de muestra dentro de cada caja es una aproximación (la fuente del navegador no es igual a la del PDF) — usa &quot;Guardar y ver vista previa&quot; para el resultado exacto.
       </p>
 
       <div className="relative inline-block self-start rounded-lg border border-slate-300 bg-slate-100">
@@ -341,10 +355,23 @@ export function PlantillaPicker({
               const caja = cajas[campo];
               if (!caja) return null;
               const px = cajaPdfAPx(caja, escala, altoPt);
+
+              // Aproxima el tamaño de letra que usaría el PDF (mismo cálculo
+              // que el autoajuste del servidor si no hay tamaño fijado),
+              // convertido de puntos PDF a px del canvas con la escala.
+              const tamanoPt = caja.tamanoFuente ?? Math.min(caja.alto * 0.7, 36);
+              const tamanoPx = Math.max(8, tamanoPt * escala);
+              const justify =
+                caja.alineacion === "izquierda"
+                  ? "flex-start"
+                  : caja.alineacion === "derecha"
+                    ? "flex-end"
+                    : "center";
+
               return (
                 <div
                   key={campo}
-                  className="absolute flex items-center justify-center border-2 text-[10px] font-semibold"
+                  className="absolute flex items-center overflow-hidden whitespace-nowrap border-2 px-1"
                   style={{
                     left: px.x,
                     top: px.y,
@@ -352,10 +379,30 @@ export function PlantillaPicker({
                     height: px.alto,
                     borderColor: CAMPO_COLOR[campo],
                     backgroundColor: `${CAMPO_COLOR[campo]}22`,
-                    color: CAMPO_COLOR[campo],
+                    justifyContent: justify,
                   }}
+                  title={CAMPO_LABEL[campo]}
                 >
-                  {CAMPO_LABEL[campo]}
+                  {campo === "qr" ? (
+                    <span
+                      className="flex h-full w-full items-center justify-center text-[9px] font-semibold"
+                      style={{ color: CAMPO_COLOR.qr }}
+                    >
+                      QR
+                    </span>
+                  ) : (
+                    <span
+                      style={{ fontSize: tamanoPx, color: CAMPO_COLOR[campo], lineHeight: 1 }}
+                    >
+                      {TEXTO_MUESTRA[campo]}
+                    </span>
+                  )}
+                  <span
+                    className="absolute -top-4 left-0 text-[9px] font-semibold"
+                    style={{ color: CAMPO_COLOR[campo] }}
+                  >
+                    {CAMPO_LABEL[campo]}
+                  </span>
                 </div>
               );
             })}

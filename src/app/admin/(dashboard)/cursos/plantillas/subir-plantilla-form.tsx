@@ -47,7 +47,9 @@ export function SubirPlantillaForm() {
           className="text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 hover:file:bg-slate-200"
         />
       </div>
-      <div className="flex flex-1 flex-col gap-1.5">
+
+
+      {/* <div className="flex flex-1 flex-col gap-1.5">
         <label htmlFor="fuente" className="text-sm font-medium text-slate-700">
           Tipografía
         </label>
@@ -64,7 +66,9 @@ export function SubirPlantillaForm() {
           ))}
         </select>
         <p className="text-xs text-slate-400">Se puede cambiar después desde el picker.</p>
-      </div>
+      </div> */}
+      {/* NO QUIERO ESTE INPUT EN EL FORMULARIO, LO DEJO COMENTADO POR SI QUEREMOS VOLVER A USARLO EN EL FUTURO */}
+
       <button
         type="submit"
         disabled={isPending}
