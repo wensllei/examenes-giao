@@ -664,14 +664,6 @@ export function PlantillaPicker({
                   >
                     {CAMPO_LABEL[campo]}
                   </span>
-                  {(seleccionada || enArrastre) && (
-                    <span
-                      className="absolute -bottom-6 right-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold text-white shadow"
-                      style={{ backgroundColor: CAMPO_COLOR[campo] }}
-                    >
-                      {Math.round(px.ancho / escala)}x{Math.round(px.alto / escala)}
-                    </span>
-                  )}
                   {seleccionada &&
                     !enArrastre &&
                     (["nw", "ne", "sw", "se"] as Esquina[]).map((esquina) => (
@@ -692,6 +684,42 @@ export function PlantillaPicker({
                 </div>
               );
             })}
+            {(() => {
+              // Etiqueta de dimensiones — pegada a la esquina que se está
+              // arrastrando al redimensionar; si solo está seleccionada
+              // (sin arrastrar), se muestra junto a la esquina inferior
+              // derecha por defecto.
+              const arrastre = arrastreRef.current;
+              const campoMostrar = arrastre?.campo ?? campoSeleccionado;
+              if (!campoMostrar) return null;
+              const enEsteArrastre = arrastre?.campo === campoMostrar && cajaTemporalPx;
+              const caja = cajas[campoMostrar];
+              if (!caja && !enEsteArrastre) return null;
+              const px = enEsteArrastre ? cajaTemporalPx! : cajaPdfAPx(caja!, escala, altoPt);
+              const esquina = arrastre?.modo === "redimensionar" ? arrastre.esquina : "se";
+
+              let bx = px.x + px.ancho;
+              let by = px.y + px.alto;
+              if (esquina === "nw") {
+                bx = px.x;
+                by = px.y;
+              } else if (esquina === "ne") {
+                bx = px.x + px.ancho;
+                by = px.y;
+              } else if (esquina === "sw") {
+                bx = px.x;
+                by = px.y + px.alto;
+              }
+
+              return (
+                <span
+                  className="pointer-events-none absolute z-10 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold text-white shadow"
+                  style={{ left: bx + 8, top: by + 8, backgroundColor: CAMPO_COLOR[campoMostrar] }}
+                >
+                  {Math.round(px.ancho / escala)}x{Math.round(px.alto / escala)}
+                </span>
+              );
+            })()}
           </div>
         )}
        </div>
