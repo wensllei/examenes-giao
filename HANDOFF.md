@@ -1022,6 +1022,47 @@ diplomas" + descarga individual/ZIP), `/admin/cursos/[id]/importar`
 la parte de credenciales/email que no aplica aquí), `/admin/cursos/plantillas`
 (biblioteca de plantillas reutilizables + su picker).
 
+**Pendiente: video on-demand y transmisión en vivo (Zoom) — (2026-09-11)**
+
+Visión a futuro, **no empezar sin que el usuario lo pida explícitamente**
+— surgió de una pregunta sobre qué reproductor usar para subir cursos en
+video y cómo se integraría una transmisión en vivo, dado que INACIEP ya
+transmite en vivo por Zoom hoy.
+
+*Video grabado (on-demand)*: no sirve un `<video>` con el archivo tal
+cual — hace falta un proveedor que transcodifique a varias calidades
+(HLS/DASH) y dé un reproductor adaptable. Mismas opciones ya evaluadas en
+la sección 18 ("Pendiente: plataforma de cursos"): **Mux** (más simple de
+integrar con Next.js, componente oficial `@mux/mux-player-react`, cobra
+por minuto almacenado/reproducido), **Cloudflare Stream** (similar), o
+**Bunny Stream** (más barato, menos pulido).
+
+*Transmisión en vivo vía Zoom* — 3 niveles de integración posibles, de
+menor a mayor esfuerzo:
+
+1. **Solo un enlace** — el admin crea la reunión/webinar en Zoom como ya
+   lo hace hoy y pega el link al curso; los participantes ven un botón
+   "Unirse a la transmisión en vivo" a la hora programada. Sin API de
+   Zoom, solo un campo más en `cursos` (o una tabla de "sesiones en
+   vivo" si un curso puede tener varias fechas).
+2. **Automatizar creación + asistencia por participante (recomendado
+   como punto de partida)** — usando una app "Server-to-Server OAuth" de
+   Zoom (gratis de configurar en el Marketplace), se puede: crear el
+   Webinar/Meeting por API desde el admin; usar **Webinars con
+   registro** para que cada participante reciba su propio link único
+   ligado a su correo; y, después del evento, consultar por API quién
+   asistió y cuánto tiempo (`GET /report/...participants`) — se
+   correlaciona directo con `curso_participantes` por email, y abre la
+   puerta a condicionar la emisión del diploma a asistencia mínima. La
+   grabación en la nube de Zoom también se puede jalar por API después y
+   subirla a Mux/Cloudflare Stream como versión on-demand del mismo
+   evento.
+3. **Zoom embebido dentro del sitio (Meeting SDK)** — la transmisión se
+   ve sin salir a zoom.us. Más pesado: requiere una app aprobada en el
+   Marketplace de Zoom, firma de credenciales del lado del servidor, y
+   un bundle de JS considerable. Solo vale la pena si "no salir del
+   sitio" es un requisito de marca no negociable.
+
 ## 4. Pendientes generales del proyecto (de `CONTEXT.md` sección 6, aún abiertos)
 
 1. ~~Aplicar la migración `0001_init.sql` en Supabase~~ **Hecho (2026-08-04)**, ver
@@ -1065,3 +1106,8 @@ la parte de credenciales/email que no aplica aquí), `/admin/cursos/plantillas`
     opcional `examenes.parent_cert` y tocar el flujo de aprobación de
     certificados ya en producción — ver sección 20, "Explícitamente fuera
     de esta entrega". No empezar sin que el usuario lo pida.
+18. **Nuevo (2026-09-11):** video on-demand (Mux/Cloudflare Stream/Bunny)
+    y transmisión en vivo vía Zoom (3 niveles: solo enlace, API con
+    registro + asistencia, o Meeting SDK embebido) — ver sección 20,
+    "Pendiente: video on-demand y transmisión en vivo (Zoom)". Visión a
+    futuro, no empezar sin que el usuario lo pida.
