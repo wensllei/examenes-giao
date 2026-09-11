@@ -24,6 +24,12 @@ const secciones = [
       "Encuestas de satisfacción/servicio con link público y respuestas anónimas. Preguntas de texto, opción múltiple, escala, sí/no o imagen.",
     href: "/admin/encuestas",
   },
+  {
+    nombre: "Cursos",
+    descripcion:
+      "Diplomas en PDF generados automáticamente con el nombre de cada participante. Plantillas propias con picker visual, QR y validación pública opcional.",
+    href: "/admin/cursos",
+  },
 ];
 
 export default function AdminHomePage() {
