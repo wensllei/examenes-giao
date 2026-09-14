@@ -1,0 +1,231 @@
+/* Casa Ruiz — tokens y componentes propios, con estética shadcn/ui sobre
+ * Tailwind, deliberadamente distinta del panel de INACIEP. Todo queda
+ * anidado bajo .casaruiz para no interferir con el resto de la app aunque
+ * este archivo se cargue de forma global. */
+
+.casaruiz {
+  --background: 40 33% 97%;
+  --foreground: 20 14% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 20 14% 12%;
+  --muted: 40 20% 92%;
+  --muted-foreground: 20 8% 40%;
+  --border: 40 15% 86%;
+  --input: 40 15% 86%;
+  --primary: 142 45% 30%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 42 78% 42%;
+  --accent-foreground: 20 14% 12%;
+  --destructive: 8 72% 42%;
+  --destructive-foreground: 0 0% 100%;
+  --ring: 142 45% 30%;
+  --radius: 0.625rem;
+
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: "Open Sans", ui-sans-serif, system-ui, sans-serif;
+  min-height: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  .casaruiz:not([data-theme="light"]) {
+    --background: 20 16% 9%;
+    --foreground: 40 20% 94%;
+    --card: 20 14% 13%;
+    --card-foreground: 40 20% 94%;
+    --muted: 20 12% 17%;
+    --muted-foreground: 40 10% 65%;
+    --border: 20 10% 22%;
+    --input: 20 10% 22%;
+    --primary: 142 40% 48%;
+    --primary-foreground: 20 14% 8%;
+    --accent: 42 70% 55%;
+    --accent-foreground: 20 14% 8%;
+    --destructive: 8 65% 55%;
+    --destructive-foreground: 20 14% 8%;
+    --ring: 142 40% 48%;
+  }
+}
+
+.casaruiz[data-theme="dark"] {
+  --background: 20 16% 9%;
+  --foreground: 40 20% 94%;
+  --card: 20 14% 13%;
+  --card-foreground: 40 20% 94%;
+  --muted: 20 12% 17%;
+  --muted-foreground: 40 10% 65%;
+  --border: 20 10% 22%;
+  --input: 20 10% 22%;
+  --primary: 142 40% 48%;
+  --primary-foreground: 20 14% 8%;
+  --accent: 42 70% 55%;
+  --accent-foreground: 20 14% 8%;
+  --destructive: 8 65% 55%;
+  --destructive-foreground: 20 14% 8%;
+  --ring: 142 40% 48%;
+}
+
+.casaruiz h1,
+.casaruiz h2,
+.casaruiz h3,
+.casaruiz .font-display {
+  font-family: "Cabin", ui-sans-serif, system-ui, sans-serif;
+  text-wrap: balance;
+}
+
+.casaruiz .font-mono-data {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.casaruiz .card {
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius);
+}
+
+.casaruiz .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 0.6rem 1.1rem;
+  transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.casaruiz .btn:active {
+  transform: scale(0.98);
+}
+.casaruiz .btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.casaruiz .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.casaruiz .btn-primary {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.casaruiz .btn-primary:hover:not(:disabled) {
+  background: hsl(var(--primary) / 0.9);
+}
+
+.casaruiz .btn-accent {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+.casaruiz .btn-accent:hover:not(:disabled) {
+  background: hsl(var(--accent) / 0.9);
+}
+
+.casaruiz .btn-outline {
+  background: transparent;
+  border-color: hsl(var(--border));
+  color: hsl(var(--foreground));
+}
+.casaruiz .btn-outline:hover:not(:disabled) {
+  background: hsl(var(--muted));
+}
+
+.casaruiz .btn-destructive {
+  background: hsl(var(--destructive));
+  color: hsl(var(--destructive-foreground));
+}
+.casaruiz .btn-destructive:hover:not(:disabled) {
+  background: hsl(var(--destructive) / 0.9);
+}
+
+.casaruiz .btn-ghost {
+  background: transparent;
+  color: hsl(var(--foreground));
+}
+.casaruiz .btn-ghost:hover:not(:disabled) {
+  background: hsl(var(--muted));
+}
+
+.casaruiz .input,
+.casaruiz select.input,
+.casaruiz textarea.input {
+  width: 100%;
+  border-radius: var(--radius);
+  border: 1px solid hsl(var(--input));
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  padding: 0.55rem 0.8rem;
+  font-size: 0.9rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.casaruiz .input:focus {
+  outline: none;
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 3px hsl(var(--ring) / 0.2);
+}
+
+.casaruiz .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.6rem;
+}
+.casaruiz .badge-accent {
+  background: hsl(var(--accent) / 0.16);
+  color: hsl(30 55% 28%);
+}
+.casaruiz[data-theme="dark"] .badge-accent {
+  color: hsl(42 80% 78%);
+}
+@media (prefers-color-scheme: dark) {
+  .casaruiz:not([data-theme="light"]) .badge-accent {
+    color: hsl(42 80% 78%);
+  }
+}
+.casaruiz .badge-muted {
+  background: hsl(var(--muted));
+  color: hsl(var(--muted-foreground));
+}
+.casaruiz .badge-destructive {
+  background: hsl(var(--destructive) / 0.14);
+  color: hsl(var(--destructive));
+}
+
+.casaruiz .whatsapp-fab {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: #1fa855;
+  color: #fff;
+  border-radius: 999px;
+  padding: 0.85rem 1.3rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  box-shadow: 0 10px 30px -8px rgb(31 168 85 / 0.55);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.casaruiz .whatsapp-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px -6px rgb(31 168 85 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .casaruiz * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

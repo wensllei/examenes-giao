@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.15"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -88,36 +88,48 @@ export type Database = {
         }
         Relationships: []
       }
-      certificaciones: {
+      casaruiz_productos: {
         Row: {
           activo: boolean
+          categoria: string
+          clasificacion: string
+          codigo_barra: string
           created_at: string
-          descripcion: string | null
-          id_cert: number
+          en_promocion: boolean
+          id_producto: number
+          imagen_url: string | null
           nombre: string
-          prefijo: string
-          sede: string
-          serie_inicial: number
+          precio: number
+          sku: string
+          updated_at: string
         }
         Insert: {
           activo?: boolean
+          categoria: string
+          clasificacion: string
+          codigo_barra: string
           created_at?: string
-          descripcion?: string | null
-          id_cert?: never
+          en_promocion?: boolean
+          id_producto?: never
+          imagen_url?: string | null
           nombre: string
-          prefijo: string
-          sede?: string
-          serie_inicial?: number
+          precio: number
+          sku: string
+          updated_at?: string
         }
         Update: {
           activo?: boolean
+          categoria?: string
+          clasificacion?: string
+          codigo_barra?: string
           created_at?: string
-          descripcion?: string | null
-          id_cert?: never
+          en_promocion?: boolean
+          id_producto?: never
+          imagen_url?: string | null
           nombre?: string
-          prefijo?: string
-          sede?: string
-          serie_inicial?: number
+          precio?: number
+          sku?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -155,6 +167,39 @@ export type Database = {
             referencedColumns: ["id_cert"]
           },
         ]
+      }
+      certificaciones: {
+        Row: {
+          activo: boolean
+          created_at: string
+          descripcion: string | null
+          id_cert: number
+          nombre: string
+          prefijo: string
+          sede: string
+          serie_inicial: number
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          descripcion?: string | null
+          id_cert?: never
+          nombre: string
+          prefijo: string
+          sede?: string
+          serie_inicial?: number
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          descripcion?: string | null
+          id_cert?: never
+          nombre?: string
+          prefijo?: string
+          sede?: string
+          serie_inicial?: number
+        }
+        Relationships: []
       }
       certificado_eventos: {
         Row: {
@@ -267,6 +312,41 @@ export type Database = {
           },
         ]
       }
+      curso_participantes: {
+        Row: {
+          created_at: string
+          email: string
+          id_participante: number
+          nombre: string
+          notas: string | null
+          parent_curso: number
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id_participante?: never
+          nombre: string
+          notas?: string | null
+          parent_curso: number
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id_participante?: never
+          nombre?: string
+          notas?: string | null
+          parent_curso?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "curso_participantes_parent_curso_fkey"
+            columns: ["parent_curso"]
+            isOneToOne: false
+            referencedRelation: "cursos"
+            referencedColumns: ["id_curso"]
+          },
+        ]
+      }
       cursos: {
         Row: {
           activo: boolean
@@ -302,41 +382,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "plantillas_diploma"
             referencedColumns: ["id_plantilla"]
-          },
-        ]
-      }
-      curso_participantes: {
-        Row: {
-          created_at: string
-          email: string
-          id_participante: number
-          nombre: string
-          notas: string | null
-          parent_curso: number
-        }
-        Insert: {
-          created_at?: string
-          email: string
-          id_participante?: never
-          nombre: string
-          notas?: string | null
-          parent_curso: number
-        }
-        Update: {
-          created_at?: string
-          email?: string
-          id_participante?: never
-          nombre?: string
-          notas?: string | null
-          parent_curso?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "curso_participantes_parent_curso_fkey"
-            columns: ["parent_curso"]
-            isOneToOne: false
-            referencedRelation: "cursos"
-            referencedColumns: ["id_curso"]
           },
         ]
       }
@@ -391,84 +436,6 @@ export type Database = {
           },
         ]
       }
-      plantillas_diploma: {
-        Row: {
-          alto_pt: number
-          ancho_pt: number
-          caja_fecha: Json | null
-          caja_nombre: Json
-          caja_qr: Json | null
-          caja_titulo: Json | null
-          created_at: string
-          fuente: string
-          id_plantilla: number
-          nombre: string
-          pdf_url: string
-        }
-        Insert: {
-          alto_pt: number
-          ancho_pt: number
-          caja_fecha?: Json | null
-          caja_nombre: Json
-          caja_qr?: Json | null
-          caja_titulo?: Json | null
-          created_at?: string
-          fuente?: string
-          id_plantilla?: never
-          nombre: string
-          pdf_url: string
-        }
-        Update: {
-          alto_pt?: number
-          ancho_pt?: number
-          caja_fecha?: Json | null
-          caja_nombre?: Json
-          caja_qr?: Json | null
-          caja_titulo?: Json | null
-          created_at?: string
-          fuente?: string
-          id_plantilla?: never
-          nombre?: string
-          pdf_url?: string
-        }
-        Relationships: []
-      }
-      encuestas: {
-        Row: {
-          activa: boolean
-          created_at: string
-          descripcion: string | null
-          fecha_fin: string | null
-          fecha_inicio: string | null
-          id_encuesta: number
-          mensaje_fin: string | null
-          slug: string
-          titulo: string
-        }
-        Insert: {
-          activa?: boolean
-          created_at?: string
-          descripcion?: string | null
-          fecha_fin?: string | null
-          fecha_inicio?: string | null
-          id_encuesta?: never
-          mensaje_fin?: string | null
-          slug: string
-          titulo: string
-        }
-        Update: {
-          activa?: boolean
-          created_at?: string
-          descripcion?: string | null
-          fecha_fin?: string | null
-          fecha_inicio?: string | null
-          id_encuesta?: never
-          mensaje_fin?: string | null
-          slug?: string
-          titulo?: string
-        }
-        Relationships: []
-      }
       encuesta_preguntas: {
         Row: {
           activa: boolean
@@ -512,38 +479,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "encuesta_preguntas_parent_encuesta_fkey"
-            columns: ["parent_encuesta"]
-            isOneToOne: false
-            referencedRelation: "encuestas"
-            referencedColumns: ["id_encuesta"]
-          },
-        ]
-      }
-      encuesta_sesiones: {
-        Row: {
-          completado_en: string | null
-          created_at: string
-          id_sesion: number
-          iniciado_en: string
-          parent_encuesta: number
-        }
-        Insert: {
-          completado_en?: string | null
-          created_at?: string
-          id_sesion?: never
-          iniciado_en?: string
-          parent_encuesta: number
-        }
-        Update: {
-          completado_en?: string | null
-          created_at?: string
-          id_sesion?: never
-          iniciado_en?: string
-          parent_encuesta?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "encuesta_sesiones_parent_encuesta_fkey"
             columns: ["parent_encuesta"]
             isOneToOne: false
             referencedRelation: "encuestas"
@@ -598,6 +533,74 @@ export type Database = {
             referencedColumns: ["id_sesion"]
           },
         ]
+      }
+      encuesta_sesiones: {
+        Row: {
+          completado_en: string | null
+          created_at: string
+          id_sesion: number
+          iniciado_en: string
+          parent_encuesta: number
+        }
+        Insert: {
+          completado_en?: string | null
+          created_at?: string
+          id_sesion?: never
+          iniciado_en?: string
+          parent_encuesta: number
+        }
+        Update: {
+          completado_en?: string | null
+          created_at?: string
+          id_sesion?: never
+          iniciado_en?: string
+          parent_encuesta?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "encuesta_sesiones_parent_encuesta_fkey"
+            columns: ["parent_encuesta"]
+            isOneToOne: false
+            referencedRelation: "encuestas"
+            referencedColumns: ["id_encuesta"]
+          },
+        ]
+      }
+      encuestas: {
+        Row: {
+          activa: boolean
+          created_at: string
+          descripcion: string | null
+          fecha_fin: string | null
+          fecha_inicio: string | null
+          id_encuesta: number
+          mensaje_fin: string | null
+          slug: string
+          titulo: string
+        }
+        Insert: {
+          activa?: boolean
+          created_at?: string
+          descripcion?: string | null
+          fecha_fin?: string | null
+          fecha_inicio?: string | null
+          id_encuesta?: never
+          mensaje_fin?: string | null
+          slug: string
+          titulo: string
+        }
+        Update: {
+          activa?: boolean
+          created_at?: string
+          descripcion?: string | null
+          fecha_fin?: string | null
+          fecha_inicio?: string | null
+          id_encuesta?: never
+          mensaje_fin?: string | null
+          slug?: string
+          titulo?: string
+        }
+        Relationships: []
       }
       exam_items: {
         Row: {
@@ -688,8 +691,8 @@ export type Database = {
           email_cli: string
           email_enviado: boolean
           email_enviado_en: string | null
-          email_visto_en: string | null
           email_visto_count: number
+          email_visto_en: string | null
           id_sesion: number
           iniciado_en: string | null
           parent_exam: number
@@ -709,8 +712,8 @@ export type Database = {
           email_cli: string
           email_enviado?: boolean
           email_enviado_en?: string | null
-          email_visto_en?: string | null
           email_visto_count?: number
+          email_visto_en?: string | null
           id_sesion?: never
           iniciado_en?: string | null
           parent_exam: number
@@ -730,8 +733,8 @@ export type Database = {
           email_cli?: string
           email_enviado?: boolean
           email_enviado_en?: string | null
-          email_visto_en?: string | null
           email_visto_count?: number
+          email_visto_en?: string | null
           id_sesion?: never
           iniciado_en?: string | null
           parent_exam?: number
@@ -901,6 +904,48 @@ export type Database = {
           },
         ]
       }
+      plantillas_diploma: {
+        Row: {
+          alto_pt: number
+          ancho_pt: number
+          caja_fecha: Json | null
+          caja_nombre: Json
+          caja_qr: Json | null
+          caja_titulo: Json | null
+          created_at: string
+          fuente: string
+          id_plantilla: number
+          nombre: string
+          pdf_url: string
+        }
+        Insert: {
+          alto_pt: number
+          ancho_pt: number
+          caja_fecha?: Json | null
+          caja_nombre: Json
+          caja_qr?: Json | null
+          caja_titulo?: Json | null
+          created_at?: string
+          fuente?: string
+          id_plantilla?: never
+          nombre: string
+          pdf_url: string
+        }
+        Update: {
+          alto_pt?: number
+          ancho_pt?: number
+          caja_fecha?: Json | null
+          caja_nombre?: Json
+          caja_qr?: Json | null
+          caja_titulo?: Json | null
+          created_at?: string
+          fuente?: string
+          id_plantilla?: never
+          nombre?: string
+          pdf_url?: string
+        }
+        Relationships: []
+      }
       validacion_otp: {
         Row: {
           codigo: string
@@ -955,12 +1000,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -984,11 +1029,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1009,11 +1054,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1034,11 +1079,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1051,11 +1096,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
