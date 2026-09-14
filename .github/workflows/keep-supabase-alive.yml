@@ -2,15 +2,28 @@ name: Keep Supabase alive
 
 # Supabase Free pausa el proyecto tras 7 días sin actividad. Este workflow
 # hace una consulta trivial (de solo lectura, bloqueada por RLS pero eso no
-# importa — igual cuenta como actividad) un par de veces por semana para
-# que nunca se acumulen 7 días sin uso. Corre con la anon key, que no es
-# secreta (ya se distribuye en el navegador del admin) — se guarda como
-# secret solo por prolijidad, no por sensibilidad real.
+# importa — igual cuenta como actividad) para que nunca se acumulen 7 días
+# sin uso. Corre con la anon key, que no es secreta (ya se distribuye en el
+# navegador del admin) — se guarda como secret solo por prolijidad, no por
+# sensibilidad real.
+#
+# Corrección (2026-09-13): estaba en lunes/jueves, pero revisando el
+# historial de ejecuciones nunca disparó por cron en 5+ semanas — GitHub
+# Actions descarta ejecuciones programadas en repos con poca actividad en
+# vez de encolarlas (limitación documentada de la plataforma, no un bug de
+# este workflow). El proyecto no llegó a pausarse solo porque el uso real
+# del sitio (admins entrando, curls de prueba) lo mantuvo activo por su
+# cuenta — este workflow nunca fue la razón real. Se cambia a diario para
+# subir las probabilidades de que al menos una ejecución sí dispare dentro
+# de la ventana de 7 días; sigue sin ser 100% garantizado por este límite
+# de la plataforma, así que no depender solo de esto — si alguna vez se
+# nota el proyecto pausado, se reactiva a mano desde el dashboard de
+# Supabase (tarda unos segundos).
 
 on:
   schedule:
-    # Lunes y jueves a las 09:00 UTC (03:00 hora de México, CST/CDT).
-    - cron: "0 9 * * 1,4"
+    # Todos los días a las 09:00 UTC (03:00 hora de México, CST/CDT).
+    - cron: "0 9 * * *"
   workflow_dispatch: {}
 
 jobs:

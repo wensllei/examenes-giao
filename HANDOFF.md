@@ -1069,8 +1069,17 @@ menor a mayor esfuerzo:
    sección 1, punto 5 y sección 2 de este archivo.
 2. ~~Revisar la función `public.rls_auto_enable()`~~ **Hecho (2026-08-06)** — ver
    sección 14.
-3. Workflow de GitHub Actions para evitar que Supabase Free pause el proyecto tras 7
-   días de inactividad.
+3. ~~Workflow de GitHub Actions para evitar que Supabase Free pause el
+   proyecto tras 7 días de inactividad~~ **Hecho (2026-08-06), corregido
+   (2026-09-13)** — `.github/workflows/keep-supabase-alive.yml`. Nota: al
+   revisarlo un mes después se encontró que nunca había disparado por cron
+   (solo la prueba manual inicial) — GitHub Actions descarta ejecuciones
+   programadas en repos con poca actividad en vez de encolarlas (límite de
+   la plataforma). El proyecto no se pausó solo porque el uso real del
+   sitio lo mantuvo activo por su cuenta. Se cambió de lunes/jueves a
+   diario para subir las probabilidades de que dispare dentro de la
+   ventana de 7 días — sigue sin ser 100% garantizado; si algún día
+   aparece pausado, se reactiva a mano en el dashboard de Supabase.
 4. ~~Elegir proveedor de email transaccional~~ **Decidido (2026-08-05): SMTP propio de
    INACIEP.** Código construido, envío real bloqueado por un incidente de seguridad
    ajeno al proyecto (cuenta de correo `jrubio@inaciep.mx` comprometida) — ver sección 8.
