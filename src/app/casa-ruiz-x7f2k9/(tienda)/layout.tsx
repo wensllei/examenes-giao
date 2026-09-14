@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CarritoProvider } from "./carrito-context";
 import { CarritoIndicador } from "./carrito-indicador";
 import { CarritoPanel } from "./carrito-panel";
+import { ThemeToggle } from "../theme-root";
 
 const WHATSAPP_NUMERO = "18136598616";
 const WHATSAPP_MENSAJE = encodeURIComponent("Hola, quisiera hacer un pedido en Casa Ruiz.");
@@ -29,6 +30,7 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
               <Link href="/casa-ruiz-x7f2k9" className="hidden text-sm font-semibold hover:opacity-70 sm:inline">
                 Catálogo
               </Link>
+              <ThemeToggle />
               <CarritoIndicador />
             </nav>
           </div>

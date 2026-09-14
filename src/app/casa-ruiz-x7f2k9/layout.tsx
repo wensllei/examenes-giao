@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Cabin, Open_Sans, IBM_Plex_Mono } from "next/font/google";
+import { ThemeRoot } from "./theme-root";
 import "./casaruiz.css";
 
 // Casa Ruiz vive dentro del mismo despliegue que el sistema de exámenes,
@@ -19,8 +20,8 @@ export const metadata: Metadata = {
 
 export default function CasaRuizLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`casaruiz ${cabin.variable} ${openSans.variable} ${plexMono.variable}`}>
+    <ThemeRoot className={`${cabin.variable} ${openSans.variable} ${plexMono.variable}`}>
       {children}
-    </div>
+    </ThemeRoot>
   );
 }

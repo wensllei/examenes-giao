@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { tieneSesionAdminCasaRuiz } from "@/lib/casaruiz/admin-session";
 import { cerrarSesionAdmin } from "../actions";
+import { ThemeToggle } from "../../theme-root";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   if (!(await tieneSesionAdminCasaRuiz())) {
@@ -19,6 +20,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             <Link href="/casa-ruiz-x7f2k9" target="_blank" className="text-sm font-medium hover:underline">
               Ver catálogo
             </Link>
+            <ThemeToggle />
             <form action={cerrarSesionAdmin}>
               <button type="submit" className="btn btn-outline px-3 py-1.5 text-sm">
                 Cerrar sesión
