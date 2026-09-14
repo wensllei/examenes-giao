@@ -30,8 +30,8 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
               <Link href="/casa-ruiz-x7f2k9" className="hidden text-sm font-semibold hover:opacity-70 sm:inline">
                 Catálogo
               </Link>
-              <ThemeToggle />
               <CarritoIndicador />
+              <ThemeToggle />
             </nav>
           </div>
         </header>

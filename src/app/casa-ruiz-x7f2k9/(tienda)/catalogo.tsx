@@ -170,7 +170,7 @@ function TarjetaProducto({ producto }: { producto: Producto }) {
             {formatoPrecio(producto.precio)}
           </span>
           <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" onClick={handleAgregar}>
-            Pedir
+            Agregar
           </button>
         </div>
       </div>

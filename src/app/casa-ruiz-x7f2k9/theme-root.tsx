@@ -73,7 +73,7 @@ export function useCasaRuizTheme() {
   return ctx;
 }
 
-export function ThemeToggle({ className = "btn btn-outline h-9 w-9 p-0" }: { className?: string }) {
+export function ThemeToggle({ className = "btn btn-outline" }: { className?: string }) {
   const { theme, toggle } = useCasaRuizTheme();
   const esOscuro = theme === "dark";
 
@@ -83,7 +83,7 @@ export function ThemeToggle({ className = "btn btn-outline h-9 w-9 p-0" }: { cla
       onClick={toggle}
       className={className}
       aria-label={esOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-      title={esOscuro ? "Modo claro" : "Modo oscuro"}
+      title={esOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
     >
       {esOscuro ? (
         // Modo oscuro activo — luna, un solo trazo relleno (Heroicons
@@ -106,6 +106,7 @@ export function ThemeToggle({ className = "btn btn-outline h-9 w-9 p-0" }: { cla
           />
         </svg>
       )}
+      <span>{esOscuro ? "Oscuro" : "Claro"}</span>
     </button>
   );
 }
