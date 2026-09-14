@@ -77,39 +77,37 @@ export function Catalogo({ productos }: { productos: Producto[] }) {
       )}
 
       <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="font-display text-2xl font-bold">Catálogo</h2>
-          <div className="flex flex-wrap gap-2">
-            <select
-              className="input w-auto"
-              value={categoria}
-              onChange={(e) => {
-                setCategoria(e.target.value);
-                setClasificacion("todas");
-              }}
-              aria-label="Filtrar por categoría"
-            >
-              <option value="todas">Todas las categorías</option>
-              {categorias.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <select
-              className="input w-auto"
-              value={clasificacion}
-              onChange={(e) => setClasificacion(e.target.value)}
-              aria-label="Filtrar por clasificación"
-            >
-              <option value="todas">Todas las clasificaciones</option>
-              {clasificaciones.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
+        <h2 className="font-display mb-4 text-2xl font-bold">Catálogo</h2>
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:max-w-md sm:grid-cols-2">
+          <select
+            className="input"
+            value={categoria}
+            onChange={(e) => {
+              setCategoria(e.target.value);
+              setClasificacion("todas");
+            }}
+            aria-label="Filtrar por categoría"
+          >
+            <option value="todas">Todas las categorías</option>
+            {categorias.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          <select
+            className="input"
+            value={clasificacion}
+            onChange={(e) => setClasificacion(e.target.value)}
+            aria-label="Filtrar por clasificación"
+          >
+            <option value="todas">Todas las clasificaciones</option>
+            {clasificaciones.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
         </div>
 
         {filtrados.length === 0 ? (
@@ -129,7 +127,7 @@ export function Catalogo({ productos }: { productos: Producto[] }) {
 }
 
 function TarjetaProducto({ producto }: { producto: Producto }) {
-  const { agregar, abrirCarrito } = useCarrito();
+  const { agregar } = useCarrito();
   const { showToast } = useToast();
 
   function handleAgregar() {
@@ -140,8 +138,10 @@ function TarjetaProducto({ producto }: { producto: Producto }) {
       precio: producto.precio,
       imagenUrl: producto.imagen_url,
     });
+    // No se abre el carrito automáticamente: así se puede seguir agregando
+    // varios productos seguidos sin que el panel se interponga cada vez —
+    // solo se actualiza el badge de cantidad y se confirma con un toast.
     showToast("success", `${producto.nombre} agregado al carrito.`);
-    abrirCarrito();
   }
 
   return (

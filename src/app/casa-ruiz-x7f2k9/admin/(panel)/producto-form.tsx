@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { useFormToast } from "@/hooks/use-form-toast";
 import type { FormActionState } from "@/lib/action-state";
 import type { Producto } from "@/lib/casaruiz/productos";
@@ -118,6 +119,9 @@ export function ProductoForm({
         <button type="submit" className="btn btn-primary" disabled={isPending}>
           {isPending ? "Guardando…" : producto ? "Guardar cambios" : "Agregar producto"}
         </button>
+        <Link href="/casa-ruiz-x7f2k9/admin" className="btn btn-outline">
+          Cancelar
+        </Link>
       </div>
     </form>
   );
