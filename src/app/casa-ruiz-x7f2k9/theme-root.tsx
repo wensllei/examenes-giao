@@ -86,20 +86,23 @@ export function ThemeToggle({ className = "btn btn-outline h-9 w-9 p-0" }: { cla
       title={esOscuro ? "Modo claro" : "Modo oscuro"}
     >
       {esOscuro ? (
-        // Modo oscuro activo — luna sólida (rellena, no solo contorno, para
-        // que se distinga bien incluso a 18px).
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path fill="currentColor" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+        // Modo oscuro activo — luna, un solo trazo relleno (Heroicons
+        // solid) en vez de mi primer intento con varios segmentos sueltos,
+        // que en algunos navegadores no llegaba a pintarse.
+        <svg viewBox="0 0 24 24" width="20" height="20" style={{ fill: "hsl(var(--foreground))" }} aria-hidden="true">
+          <path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6a9 9 0 009 9 8.97 8.97 0 003.463-.69.75.75 0 01.981.98 10.503 10.503 0 01-9.694 6.46c-5.799 0-10.5-4.7-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 01.818.162z"
+          />
         </svg>
       ) : (
-        // Modo claro activo — sol con centro relleno + rayos gruesos.
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+        // Modo claro activo — sol, mismo criterio: un solo trazo relleno.
+        <svg viewBox="0 0 24 24" width="20" height="20" style={{ fill: "hsl(var(--foreground))" }} aria-hidden="true">
           <path
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75V21a.75.75 0 01-1.5 0v-2.25A.75.75 0 0112 18zM7.758 17.303a.75.75 0 00-1.061-1.06l-1.591 1.59a.75.75 0 001.06 1.061l1.591-1.59zM6 12a.75.75 0 01-.75.75H3a.75.75 0 010-1.5h2.25A.75.75 0 016 12zM6.697 7.757a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 00-1.061 1.06l1.59 1.591z"
           />
         </svg>
       )}
