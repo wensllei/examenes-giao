@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CarritoProvider } from "./carrito-context";
 import { CarritoIndicador } from "./carrito-indicador";
+import { CarritoPanel } from "./carrito-panel";
 
 const WHATSAPP_NUMERO = "18136598616";
 const WHATSAPP_MENSAJE = encodeURIComponent("Hola, quisiera hacer un pedido en Casa Ruiz.");
@@ -80,6 +81,8 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
           </svg>
           WhatsApp
         </a>
+
+        <CarritoPanel />
       </div>
     </CarritoProvider>
   );

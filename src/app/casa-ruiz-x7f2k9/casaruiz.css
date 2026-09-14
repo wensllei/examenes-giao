@@ -4,14 +4,14 @@
  * este archivo se cargue de forma global. */
 
 .casaruiz {
-  --background: 40 33% 97%;
+  --background: 0 0% 100%;
   --foreground: 20 14% 12%;
   --card: 0 0% 100%;
   --card-foreground: 20 14% 12%;
-  --muted: 40 20% 92%;
+  --muted: 40 20% 95%;
   --muted-foreground: 20 8% 40%;
-  --border: 40 15% 86%;
-  --input: 40 15% 86%;
+  --border: 40 15% 88%;
+  --input: 40 15% 88%;
   --primary: 142 45% 30%;
   --primary-foreground: 0 0% 100%;
   --accent: 42 78% 42%;

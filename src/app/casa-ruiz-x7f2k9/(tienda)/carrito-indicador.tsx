@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useCarrito } from "./carrito-context";
 
 export function CarritoIndicador() {
-  const { totalItems } = useCarrito();
+  const { totalItems, abrirCarrito } = useCarrito();
 
   return (
-    <Link href="/casa-ruiz-x7f2k9/carrito" className="btn btn-primary relative">
+    <button type="button" onClick={abrirCarrito} className="btn btn-primary relative">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="9" cy="21" r="1" />
         <circle cx="20" cy="21" r="1" />
@@ -22,6 +21,6 @@ export function CarritoIndicador() {
           {totalItems}
         </span>
       )}
-    </Link>
+    </button>
   );
 }

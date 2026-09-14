@@ -19,6 +19,9 @@ type CarritoContextValue = {
   vaciar: () => void;
   totalItems: number;
   totalPrecio: number;
+  abierto: boolean;
+  abrirCarrito: () => void;
+  cerrarCarrito: () => void;
 };
 
 const CarritoContext = createContext<CarritoContextValue | null>(null);
@@ -27,6 +30,7 @@ const STORAGE_KEY = "casaruiz_carrito";
 export function CarritoProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<ItemCarrito[]>([]);
   const [listo, setListo] = useState(false);
+  const [abierto, setAbierto] = useState(false);
 
   // Carga inicial desde localStorage — deliberadamente después del montaje
   // (no en el render ni en el initializer de useState) para que el primer
@@ -61,6 +65,9 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
       items,
       totalItems,
       totalPrecio,
+      abierto,
+      abrirCarrito: () => setAbierto(true),
+      cerrarCarrito: () => setAbierto(false),
       agregar: (item, cantidad = 1) => {
         setItems((prev) => {
           const existente = prev.find((it) => it.idProducto === item.idProducto);
@@ -83,7 +90,7 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
       },
       vaciar: () => setItems([]),
     };
-  }, [items]);
+  }, [items, abierto]);
 
   return <CarritoContext.Provider value={value}>{children}</CarritoContext.Provider>;
 }

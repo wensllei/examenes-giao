@@ -129,7 +129,7 @@ export function Catalogo({ productos }: { productos: Producto[] }) {
 }
 
 function TarjetaProducto({ producto }: { producto: Producto }) {
-  const { agregar } = useCarrito();
+  const { agregar, abrirCarrito } = useCarrito();
   const { showToast } = useToast();
 
   function handleAgregar() {
@@ -141,6 +141,7 @@ function TarjetaProducto({ producto }: { producto: Producto }) {
       imagenUrl: producto.imagen_url,
     });
     showToast("success", `${producto.nombre} agregado al carrito.`);
+    abrirCarrito();
   }
 
   return (
