@@ -99,9 +99,12 @@ export type Database = {
           id_producto: number
           imagen_url: string | null
           nombre: string
+          peso: string | null
           precio: number
           sku: string
+          unidad_venta: string
           updated_at: string
+          volumen: string | null
         }
         Insert: {
           activo?: boolean
@@ -113,9 +116,12 @@ export type Database = {
           id_producto?: never
           imagen_url?: string | null
           nombre: string
+          peso?: string | null
           precio: number
           sku: string
+          unidad_venta?: string
           updated_at?: string
+          volumen?: string | null
         }
         Update: {
           activo?: boolean
@@ -127,9 +133,12 @@ export type Database = {
           id_producto?: never
           imagen_url?: string | null
           nombre?: string
+          peso?: string | null
           precio?: number
           sku?: string
+          unidad_venta?: string
           updated_at?: string
+          volumen?: string | null
         }
         Relationships: []
       }

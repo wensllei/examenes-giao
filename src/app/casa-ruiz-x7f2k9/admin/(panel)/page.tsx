@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { FilaProducto } from "./fila-producto";
+import { ProductosTabla } from "./productos-tabla";
 
 export const dynamic = "force-dynamic";
 
@@ -26,32 +26,7 @@ export default async function AdminProductosPage() {
         </Link>
       </div>
 
-      <div className="card overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse text-sm">
-          <thead>
-            <tr className="border-b text-left" style={{ borderColor: "hsl(var(--border))" }}>
-              <th className="px-4 py-3 font-semibold">Producto</th>
-              <th className="px-4 py-3 font-semibold">SKU</th>
-              <th className="px-4 py-3 font-semibold">Categoría</th>
-              <th className="px-4 py-3 font-semibold">Precio</th>
-              <th className="px-4 py-3 font-semibold">Estado</th>
-              <th className="px-4 py-3 font-semibold">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(productos ?? []).map((p) => (
-              <FilaProducto key={p.id_producto} producto={p} />
-            ))}
-            {(productos ?? []).length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-4 py-8 text-center" style={{ color: "hsl(var(--muted-foreground))" }}>
-                  Aún no hay productos.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <ProductosTabla productos={productos ?? []} />
     </div>
   );
 }

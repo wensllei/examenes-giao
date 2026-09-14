@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useFormToast } from "@/hooks/use-form-toast";
 import type { FormActionState } from "@/lib/action-state";
 import type { Producto } from "@/lib/casaruiz/productos";
-import { CATEGORIAS_CASARUIZ, CLASIFICACIONES_CASARUIZ } from "@/lib/casaruiz/productos";
+import { CATEGORIAS_CASARUIZ, CLASIFICACIONES_CASARUIZ, UNIDADES_VENTA } from "@/lib/casaruiz/productos";
 
 const initial: FormActionState = { error: null };
 
@@ -21,6 +21,7 @@ export function ProductoForm({
 
   const [categoria, setCategoria] = useState(producto?.categoria ?? CATEGORIAS_CASARUIZ[0]);
   const sugerencias = CLASIFICACIONES_CASARUIZ[categoria] ?? [];
+  const [unidadVenta, setUnidadVenta] = useState(producto?.unidad_venta ?? "unidad");
 
   return (
     <form action={formAction} className="card flex flex-col gap-5 p-6" encType="multipart/form-data">
@@ -98,6 +99,46 @@ export function ProductoForm({
           <input type="checkbox" name="en_promocion" defaultChecked={producto?.en_promocion} className="h-4 w-4" />
           Activar promoción para este producto
         </label>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Se vende
+          <select
+            name="unidad_venta"
+            className="input"
+            value={unidadVenta}
+            onChange={(e) => setUnidadVenta(e.target.value)}
+          >
+            {UNIDADES_VENTA.map((u) => (
+              <option key={u.valor} value={u.valor}>
+                {u.etiqueta}
+              </option>
+            ))}
+          </select>
+        </label>
+        {unidadVenta === "unidad" && (
+          <>
+            <label className="flex flex-col gap-1 text-sm font-medium">
+              Peso de la unidad
+              <input
+                name="peso"
+                defaultValue={producto?.peso ?? ""}
+                className="input"
+                placeholder="355 g"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-sm font-medium">
+              Volumen de la unidad
+              <input
+                name="volumen"
+                defaultValue={producto?.volumen ?? ""}
+                className="input"
+                placeholder="355 ml"
+              />
+            </label>
+          </>
+        )}
       </div>
 
       <label className="flex flex-col gap-1 text-sm font-medium">

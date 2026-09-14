@@ -20,3 +20,19 @@ export const CLASIFICACIONES_CASARUIZ: Record<string, string[]> = {
 export function formatoPrecio(precio: number): string {
   return precio.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
+
+export const UNIDADES_VENTA = [
+  { valor: "unidad", etiqueta: "Por unidad" },
+  { valor: "kg", etiqueta: "Por kilo" },
+  { valor: "lb", etiqueta: "Por libra" },
+] as const;
+
+export type UnidadVenta = (typeof UNIDADES_VENTA)[number]["valor"];
+
+/** Cómo mostrar el precio según la unidad de venta — "$3.99 c/u",
+ * "$3.99 / kg", "$3.99 / lb". */
+export function sufijoUnidadVenta(unidad: string): string {
+  if (unidad === "kg") return "/ kg";
+  if (unidad === "lb") return "/ lb";
+  return "c/u";
+}

@@ -64,6 +64,7 @@ async function subirImagenProducto(
 }
 
 function leerCamposProducto(formData: FormData) {
+  const unidad_venta = String(formData.get("unidad_venta") ?? "unidad").trim();
   return {
     sku: String(formData.get("sku") ?? "").trim(),
     codigo_barra: String(formData.get("codigo_barra") ?? "").trim(),
@@ -72,6 +73,11 @@ function leerCamposProducto(formData: FormData) {
     clasificacion: String(formData.get("clasificacion") ?? "").trim(),
     precio: Number(formData.get("precio")),
     en_promocion: formData.get("en_promocion") === "on",
+    unidad_venta,
+    // Peso/volumen solo tienen sentido cuando se vende "por unidad" — si
+    // cambian a kg/lb se limpian, para no dejar datos huérfanos.
+    peso: unidad_venta === "unidad" ? String(formData.get("peso") ?? "").trim() || null : null,
+    volumen: unidad_venta === "unidad" ? String(formData.get("volumen") ?? "").trim() || null : null,
   };
 }
 
@@ -87,6 +93,9 @@ export async function crearProducto(
   }
   if (!Number.isFinite(campos.precio) || campos.precio < 0) {
     return { error: "El precio no es válido." };
+  }
+  if (!["unidad", "kg", "lb"].includes(campos.unidad_venta)) {
+    return { error: "La unidad de venta no es válida." };
   }
 
   const supabase = createAdminClient();
@@ -126,6 +135,9 @@ export async function actualizarProducto(
   }
   if (!Number.isFinite(campos.precio) || campos.precio < 0) {
     return { error: "El precio no es válido." };
+  }
+  if (!["unidad", "kg", "lb"].includes(campos.unidad_venta)) {
+    return { error: "La unidad de venta no es válida." };
   }
 
   const supabase = createAdminClient();

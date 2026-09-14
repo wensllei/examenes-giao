@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { Producto } from "@/lib/casaruiz/productos";
-import { formatoPrecio } from "@/lib/casaruiz/productos";
+import { formatoPrecio, sufijoUnidadVenta } from "@/lib/casaruiz/productos";
 import { useCarrito } from "./carrito-context";
 import { useToast } from "@/components/toast/toast-context";
 
@@ -165,9 +165,17 @@ function TarjetaProducto({ producto }: { producto: Producto }) {
         <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
           {producto.categoria} · {producto.clasificacion}
         </p>
+        {producto.unidad_venta === "unidad" && (producto.peso || producto.volumen) && (
+          <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
+            {[producto.peso, producto.volumen].filter(Boolean).join(" · ")}
+          </p>
+        )}
         <div className="mt-auto flex items-center justify-between pt-2">
           <span className="font-mono-data text-base font-bold" style={{ color: "hsl(var(--primary))" }}>
-            {formatoPrecio(producto.precio)}
+            {formatoPrecio(producto.precio)}{" "}
+            <span className="text-xs font-normal" style={{ color: "hsl(var(--muted-foreground))" }}>
+              {sufijoUnidadVenta(producto.unidad_venta)}
+            </span>
           </span>
           <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" onClick={handleAgregar}>
             Agregar

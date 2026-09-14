@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { AccionBoton } from "@/components/accion-boton";
-import { formatoPrecio } from "@/lib/casaruiz/productos";
+import { formatoPrecio, sufijoUnidadVenta } from "@/lib/casaruiz/productos";
 import { desactivarProducto, reactivarProducto } from "../actions";
 import type { Producto } from "@/lib/casaruiz/productos";
 
@@ -29,7 +29,17 @@ export function FilaProducto({ producto }: { producto: Producto }) {
         <br />
         <span style={{ color: "hsl(var(--muted-foreground))" }}>{producto.clasificacion}</span>
       </td>
-      <td className="font-mono-data px-4 py-3">{formatoPrecio(producto.precio)}</td>
+      <td className="font-mono-data px-4 py-3">
+        {formatoPrecio(producto.precio)} <span style={{ color: "hsl(var(--muted-foreground))" }}>{sufijoUnidadVenta(producto.unidad_venta)}</span>
+        {producto.unidad_venta === "unidad" && (producto.peso || producto.volumen) && (
+          <>
+            <br />
+            <span className="text-[11px]" style={{ color: "hsl(var(--muted-foreground))" }}>
+              {[producto.peso, producto.volumen].filter(Boolean).join(" · ")}
+            </span>
+          </>
+        )}
+      </td>
       <td className="px-4 py-3">
         <span className={`badge ${producto.activo ? "badge-muted" : "badge-destructive"}`}>
           {producto.activo ? "Activo" : "Desactivado"}
