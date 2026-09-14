@@ -27,25 +27,10 @@
   min-height: 100%;
 }
 
-@media (prefers-color-scheme: dark) {
-  .casaruiz:not([data-theme="light"]) {
-    --background: 20 16% 9%;
-    --foreground: 40 20% 94%;
-    --card: 20 14% 13%;
-    --card-foreground: 40 20% 94%;
-    --muted: 20 12% 17%;
-    --muted-foreground: 40 10% 65%;
-    --border: 20 10% 22%;
-    --input: 20 10% 22%;
-    --primary: 142 40% 48%;
-    --primary-foreground: 20 14% 8%;
-    --accent: 42 70% 55%;
-    --accent-foreground: 20 14% 8%;
-    --destructive: 8 65% 55%;
-    --destructive-foreground: 20 14% 8%;
-    --ring: 142 40% 48%;
-  }
-}
+/* Deliberadamente SIN @media (prefers-color-scheme: dark): la web siempre
+ * carga en modo claro por defecto, sin importar el tema del sistema
+ * operativo del visitante — el oscuro solo se activa a propósito, con el
+ * botón de ThemeToggle (ver theme-root.tsx). */
 
 .casaruiz[data-theme="dark"] {
   --background: 20 16% 9%;
@@ -186,11 +171,6 @@
 }
 .casaruiz[data-theme="dark"] .badge-accent {
   color: hsl(42 80% 78%);
-}
-@media (prefers-color-scheme: dark) {
-  .casaruiz:not([data-theme="light"]) .badge-accent {
-    color: hsl(42 80% 78%);
-  }
 }
 .casaruiz .badge-muted {
   background: hsl(var(--muted));

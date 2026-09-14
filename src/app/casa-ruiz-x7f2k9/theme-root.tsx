@@ -14,8 +14,9 @@ const STORAGE_KEY = "casaruiz_theme";
 
 // Corre como HTML crudo, antes de que React hidrate — así el tema elegido
 // se aplica en el primer pintado y no hay parpadeo (mismo truco que usan
-// next-themes / shadcn). Sin preferencia guardada, se respeta el tema del
-// sistema (la propia hoja de estilos ya trae la media query).
+// next-themes / shadcn). Sin preferencia guardada, la web siempre arranca
+// en modo claro (no sigue el tema del sistema operativo) — el oscuro es
+// una elección explícita del visitante, con el botón de ThemeToggle.
 const SCRIPT_SIN_PARPADEO = `
 (function(){
   try {
@@ -31,16 +32,16 @@ export function ThemeRoot({ className, children }: { className: string; children
   const ref = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useState<Theme | null>(null);
 
-  // Determina el tema real (guardado o del sistema) ya en el navegador —
-  // no se puede saber en el servidor, y evitar el mismatch de hidratación
-  // es justo por lo que este valor no se usa para renderizar el
-  // atributo data-theme en sí (eso lo hace el script de arriba).
+  // Lee el tema real ya en el navegador (el script de arriba ya dejó el
+  // atributo puesto si había una preferencia guardada) — sin nada
+  // guardado, es "light" siempre, sin mirar el sistema operativo. Esto no
+  // se calcula en el servidor a propósito, para no causar un mismatch de
+  // hidratación con el atributo que el script ya haya podido cambiar.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const guardado = el.getAttribute("data-theme") as Theme | null;
-    const actual = guardado ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    setTheme(actual);
+    setTheme(guardado ?? "light");
   }, []);
 
   function toggle() {
@@ -85,13 +86,21 @@ export function ThemeToggle({ className = "btn btn-outline h-9 w-9 p-0" }: { cla
       title={esOscuro ? "Modo claro" : "Modo oscuro"}
     >
       {esOscuro ? (
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        // Modo oscuro activo — luna sólida (rellena, no solo contorno, para
+        // que se distinga bien incluso a 18px).
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path fill="currentColor" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
         </svg>
       ) : (
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+        // Modo claro activo — sol con centro relleno + rayos gruesos.
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.5" fill="currentColor" />
+          <path
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+          />
         </svg>
       )}
     </button>
