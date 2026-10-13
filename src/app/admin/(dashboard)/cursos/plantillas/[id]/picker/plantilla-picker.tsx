@@ -5,12 +5,19 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/toast/toast-context";
 import { guardarCajasPlantilla } from "../../actions";
 import { FUENTES, type FuenteId } from "@/lib/diplomas/fuentes";
-import type { CajaPdf, CajaTexto, Alineacion } from "@/lib/diplomas/generar-diploma";
+import type { CajaPdf, CajaTexto, Alineacion, Mayusculas } from "@/lib/diplomas/generar-diploma";
+import { listarParticipantesCurso } from "../../../[id]/actions";
 
 const ALINEACION_LABEL: Record<Alineacion, string> = {
   izquierda: "Izquierda",
   centro: "Centro",
   derecha: "Derecha",
+};
+
+const MAYUSCULAS_LABEL: Record<Mayusculas, string> = {
+  normal: "Normal",
+  todo_mayusculas: "MAYÚSCULAS",
+  capitalizado: "Capitalizado",
 };
 
 type Campo = "nombre" | "titulo" | "fecha" | "qr";
@@ -115,6 +122,7 @@ export function PlantillaPicker({
   cajasTextoIniciales,
   fuenteInicial,
   fuenteCustomNombreInicial,
+  cursosDisponibles,
 }: {
   idPlantilla: number;
   pdfUrl: string;
@@ -124,6 +132,7 @@ export function PlantillaPicker({
   cajasTextoIniciales: CajaTexto[];
   fuenteInicial: FuenteId;
   fuenteCustomNombreInicial: string | null;
+  cursosDisponibles: { id_curso: number; titulo: string }[];
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -165,6 +174,37 @@ export function PlantillaPicker({
   // re-renderizar a otra escala (zoom) sin volver a descargar el PDF.
   const paginaPdfRef = useRef<import("pdfjs-dist").PDFPageProxy | null>(null);
   const escalaBaseRef = useRef(1);
+
+  // -- Vista previa con un participante real, sin salir del picker --
+  const [idCursoPreview, setIdCursoPreview] = useState<number | null>(
+    cursosDisponibles[0]?.id_curso ?? null
+  );
+  const [participantesPreview, setParticipantesPreview] = useState<
+    { id_participante: number; nombre: string }[]
+  >([]);
+  const [idParticipantePreview, setIdParticipantePreview] = useState<number | null>(null);
+  const [cargandoParticipantes, setCargandoParticipantes] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [actualizandoPreview, setActualizandoPreview] = useState(false);
+
+  useEffect(() => {
+    // idCursoPreview solo es null cuando ningún curso usa esta plantilla
+    // todavía (sin selector que mostrar) — el estado ya arranca vacío en
+    // ese caso, así que no hay nada que sincronizar.
+    if (idCursoPreview == null) return;
+    let cancelado = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- arranca el indicador de carga antes del fetch que sigue, mismo efecto
+    setCargandoParticipantes(true);
+    listarParticipantesCurso(idCursoPreview).then((lista) => {
+      if (cancelado) return;
+      setParticipantesPreview(lista);
+      setIdParticipantePreview(lista[0]?.id_participante ?? null);
+      setCargandoParticipantes(false);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [idCursoPreview]);
 
   // -- Lookups genéricos: tratan los 4 campos fijos y las cajas de texto
   // libre (un arreglo que crece/encoge) bajo la misma interfaz por id, para
@@ -457,6 +497,7 @@ export function PlantillaPicker({
       ...pxACajaPdf(cajaTemporalPx, escala, altoPt),
       alineacion: previa?.alineacion ?? "centro",
       tamanoFuente: previa?.tamanoFuente,
+      mayusculas: previa?.mayusculas,
     };
     actualizarCaja(arrastre.campo, cajaPdf);
     if (arrastre.modo === "dibujar") setCampoSeleccionado(arrastre.campo);
@@ -474,6 +515,12 @@ export function PlantillaPicker({
     if (!actual) return;
     const n = valor === "" ? undefined : Number(valor);
     actualizarCaja(campoActivo, { ...actual, tamanoFuente: n });
+  }
+
+  function cambiarMayusculas(mayusculas: Mayusculas) {
+    const actual = obtenerCaja(campoActivo);
+    if (!actual) return;
+    actualizarCaja(campoActivo, { ...actual, mayusculas });
   }
 
   function copiarCaja(id: string) {
@@ -511,12 +558,15 @@ export function PlantillaPicker({
     setCampoSeleccionado(id);
   }
 
-  async function guardar(previsualizar = false) {
+  /** Guarda las cajas actuales — lo usan tanto el botón "Guardar" como las
+   * dos formas de previsualizar (con datos de relleno o con un participante
+   * real), porque ambas necesitan que lo que se ve en pantalla ya esté
+   * persistido antes de pedirle al servidor que arme el PDF. */
+  async function guardarSilencioso(): Promise<boolean> {
     if (fuente === "custom" && !fuenteCustomNombre.trim()) {
       showToast("error", "Escribe el nombre de la familia de Google Fonts.");
-      return;
+      return false;
     }
-    setGuardando(true);
     const r = await guardarCajasPlantilla(idPlantilla, {
       caja_nombre: cajas.nombre,
       caja_titulo: cajas.titulo,
@@ -526,17 +576,37 @@ export function PlantillaPicker({
       fuente,
       fuente_custom_nombre: fuente === "custom" ? fuenteCustomNombre.trim() : null,
     });
-    setGuardando(false);
     if (!r.ok) {
       showToast("error", r.error ?? "No se pudo guardar.");
-      return;
+      return false;
     }
+    return true;
+  }
+
+  async function guardar(previsualizar = false) {
+    setGuardando(true);
+    const ok = await guardarSilencioso();
+    setGuardando(false);
+    if (!ok) return;
     showToast("success", "Cajas guardadas.");
     if (previsualizar) {
       window.open(`/api/cursos/plantillas/${idPlantilla}/preview`, "_blank");
     } else {
       router.push("/admin/cursos/plantillas");
     }
+  }
+
+  async function actualizarVistaPreviaParticipante() {
+    if (idCursoPreview == null || idParticipantePreview == null) return;
+    setActualizandoPreview(true);
+    const ok = await guardarSilencioso();
+    setActualizandoPreview(false);
+    if (!ok) return;
+    // ?t= rompe la caché del navegador — si no, un segundo ajuste con el
+    // mismo participante mostraría el PDF viejo dentro del iframe.
+    setPreviewUrl(
+      `/api/cursos/${idCursoPreview}/participantes/${idParticipantePreview}/preview?t=${Date.now()}`
+    );
   }
 
   const cajaActivaActual = obtenerCaja(campoActivo);
@@ -716,6 +786,31 @@ export function PlantillaPicker({
             className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
           <span className="text-xs text-slate-400">pt (vacío = automático)</span>
+        </div>
+      )}
+      {campoActivo !== "qr" && cajaActivaActual && (
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-medium text-slate-700">Texto:</p>
+          {(Object.keys(MAYUSCULAS_LABEL) as Mayusculas[]).map((m) => {
+            const actual = (cajaActivaActual.mayusculas ?? "normal") === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                onClick={() => cambiarMayusculas(m)}
+                className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
+                  actual
+                    ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {MAYUSCULAS_LABEL[m]}
+              </button>
+            );
+          })}
+          <span className="text-xs text-slate-400">
+            Solo cambia cómo se ve impreso, no el dato guardado.
+          </span>
         </div>
       )}
       <p className="text-xs text-slate-400">
@@ -900,6 +995,86 @@ export function PlantillaPicker({
           </div>
         )}
        </div>
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <p className="text-sm font-semibold text-slate-800">
+          Vista previa con un participante real
+        </p>
+        {cursosDisponibles.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            Ningún curso usa todavía esta plantilla — asígnala a un curso con
+            participantes ya cargados para poder previsualizar con datos reales.
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {cursosDisponibles.length > 1 && (
+                <select
+                  value={idCursoPreview ?? ""}
+                  onChange={(e) => setIdCursoPreview(Number(e.target.value))}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+                >
+                  {cursosDisponibles.map((c) => (
+                    <option key={c.id_curso} value={c.id_curso}>
+                      {c.titulo}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <select
+                value={idParticipantePreview ?? ""}
+                onChange={(e) => setIdParticipantePreview(Number(e.target.value))}
+                disabled={cargandoParticipantes || participantesPreview.length === 0}
+                className="min-w-[220px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20 disabled:cursor-not-allowed disabled:bg-slate-100"
+              >
+                {cargandoParticipantes && <option>Cargando…</option>}
+                {!cargandoParticipantes && participantesPreview.length === 0 && (
+                  <option>Este curso no tiene participantes todavía</option>
+                )}
+                {participantesPreview.map((p) => (
+                  <option key={p.id_participante} value={p.id_participante}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={actualizandoPreview || idParticipantePreview == null}
+                onClick={actualizarVistaPreviaParticipante}
+                className="rounded-lg bg-[#0d1b42] px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {actualizandoPreview ? "Generando…" : "Actualizar vista previa"}
+              </button>
+              {previewUrl && (
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-medium text-[#0d1b42] hover:underline"
+                >
+                  Abrir en pestaña nueva ↗
+                </a>
+              )}
+            </div>
+            <p className="text-xs text-slate-400">
+              Guarda las cajas actuales y arma el PDF real de la persona
+              elegida (sin crear ningún diploma todavía) — así puedes
+              ajustar posiciones y volver a revisar cuantas veces quieras.
+            </p>
+            {previewUrl ? (
+              <iframe
+                src={previewUrl}
+                title="Vista previa del diploma"
+                className="h-[600px] w-full rounded-lg border border-slate-300 bg-white"
+              />
+            ) : (
+              <div className="flex h-24 items-center justify-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-400">
+                Aún no has generado una vista previa.
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {menu && (

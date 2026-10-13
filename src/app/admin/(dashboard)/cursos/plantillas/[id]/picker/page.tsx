@@ -21,6 +21,14 @@ export default async function PickerPlantillaPage({
 
   if (!plantilla) notFound();
 
+  // Cursos que ya usan esta plantilla — de ahí sale la lista de
+  // participantes reales para previsualizar sin salir del picker.
+  const { data: cursos } = await supabase
+    .from("cursos")
+    .select("id_curso, titulo")
+    .eq("parent_plantilla", idPlantilla)
+    .order("titulo", { ascending: true });
+
   return (
     <div>
       <Link
@@ -53,6 +61,7 @@ export default async function PickerPlantillaPage({
         cajasTextoIniciales={(plantilla.cajas_texto as unknown as CajaTexto[] | null) ?? []}
         fuenteInicial={plantilla.fuente as FuenteId}
         fuenteCustomNombreInicial={plantilla.fuente_custom_nombre}
+        cursosDisponibles={cursos ?? []}
       />
     </div>
   );

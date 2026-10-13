@@ -10,6 +10,24 @@ import type { Tables } from "@/lib/supabase/database.types";
 
 export type ParticipanteCursoFormState = FormActionState;
 
+/** Lista liviana de participantes de un curso — usada por el picker de
+ * plantillas para ofrecer "previsualizar con esta persona" sin tener que
+ * cargar toda la fila de cada uno. */
+export async function listarParticipantesCurso(
+  idCurso: number
+): Promise<{ id_participante: number; nombre: string }[]> {
+  await requireAdmin();
+
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("curso_participantes")
+    .select("id_participante, nombre")
+    .eq("parent_curso", idCurso)
+    .order("nombre", { ascending: true });
+
+  return data ?? [];
+}
+
 export async function crearParticipanteCurso(
   idCurso: number,
   _prevState: ParticipanteCursoFormState,

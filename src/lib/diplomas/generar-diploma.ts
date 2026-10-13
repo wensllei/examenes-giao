@@ -9,6 +9,21 @@ export { FUENTES } from "./fuentes";
 
 export type Alineacion = "izquierda" | "centro" | "derecha";
 
+/** Transformación de mayúsculas/minúsculas aplicada al texto justo antes de
+ * dibujarlo — no cambia el dato guardado (nombre_impreso, el texto literal
+ * de una caja, etc.), solo cómo se ve impreso en ESTA caja. */
+export type Mayusculas = "normal" | "todo_mayusculas" | "capitalizado";
+
+function aplicarMayusculas(texto: string, modo: Mayusculas | undefined): string {
+  if (modo === "todo_mayusculas") return texto.toLocaleUpperCase("es");
+  if (modo === "capitalizado") {
+    return texto
+      .toLocaleLowerCase("es")
+      .replace(/\p{L}+/gu, (palabra) => palabra.charAt(0).toLocaleUpperCase("es") + palabra.slice(1));
+  }
+  return texto;
+}
+
 /** Rectángulo en puntos PDF (origen: esquina inferior izquierda de la
  * página). `alineacion` es horizontal — el texto siempre se centra
  * verticalmente dentro de la caja; por compatibilidad con cajas guardadas
@@ -22,6 +37,8 @@ export type CajaPdf = {
   /** Tamaño de fuente en puntos — si no se da, se autoajusta a la altura de
    * la caja. Aun dado, se reduce igual si el texto no cabe a lo ancho. */
   tamanoFuente?: number;
+  /** "normal" (ausente = normal) | "todo_mayusculas" | "capitalizado". */
+  mayusculas?: Mayusculas;
 };
 
 /** Caja de texto libre — mismo shape que CajaPdf, pero con contenido literal
@@ -108,8 +125,9 @@ async function embedFuente(
  * por mitad — aproximación estándar, asume ascendente≈descendente);
  * horizontalmente según `caja.alineacion` (por defecto "centro").
  */
-function dibujarTexto(page: PDFPage, font: PDFFont, texto: string, caja: CajaPdf, color: Color) {
-  if (!texto.trim()) return;
+function dibujarTexto(page: PDFPage, font: PDFFont, textoOriginal: string, caja: CajaPdf, color: Color) {
+  if (!textoOriginal.trim()) return;
+  const texto = aplicarMayusculas(textoOriginal, caja.mayusculas);
   const tamanoMax = caja.tamanoFuente ?? Math.min(caja.alto * 0.7, 36);
   const padding = caja.ancho * 0.05;
   let size = tamanoMax;
