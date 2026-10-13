@@ -21,11 +21,13 @@ export default async function CursoDetallePage({
 
   if (!curso) notFound();
 
+  // Orden ascendente por id (= orden de inserción = orden de las filas del
+  // Excel importado) — de ahí sale la numeración 1.pdf/2.pdf/... del ZIP.
   const { data: participantes } = await supabase
     .from("curso_participantes")
     .select("id_participante, nombre, email, diplomas(codigo_diploma, emitido_en, codigo_validacion)")
     .eq("parent_curso", idCurso)
-    .order("created_at", { ascending: false });
+    .order("id_participante", { ascending: true });
 
   const filas: FilaParticipanteCurso[] = (participantes ?? []).map((p) => ({
     id_participante: p.id_participante,
