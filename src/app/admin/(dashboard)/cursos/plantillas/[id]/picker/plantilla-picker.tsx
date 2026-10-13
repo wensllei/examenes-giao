@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useToast } from "@/components/toast/toast-context";
 import { guardarCajasPlantilla } from "../../actions";
 import { FUENTES, type FuenteId } from "@/lib/diplomas/fuentes";
@@ -137,7 +136,6 @@ export function PlantillaPicker({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const { showToast } = useToast();
-  const router = useRouter();
 
   const [escala, setEscala] = useState(1);
   const [zoom, setZoom] = useState(1);
@@ -583,17 +581,12 @@ export function PlantillaPicker({
     return true;
   }
 
-  async function guardar(previsualizar = false) {
+  async function guardar() {
     setGuardando(true);
     const ok = await guardarSilencioso();
     setGuardando(false);
     if (!ok) return;
     showToast("success", "Cajas guardadas.");
-    if (previsualizar) {
-      window.open(`/api/cursos/plantillas/${idPlantilla}/preview`, "_blank");
-    } else {
-      router.push("/admin/cursos/plantillas");
-    }
   }
 
   async function actualizarVistaPreviaParticipante() {
@@ -1140,18 +1133,10 @@ export function PlantillaPicker({
         <button
           type="button"
           disabled={guardando}
-          onClick={() => guardar(false)}
+          onClick={guardar}
           className="rounded-lg bg-[#0d1b42] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {guardando ? "Guardando…" : "Guardar"}
-        </button>
-        <button
-          type="button"
-          disabled={guardando}
-          onClick={() => guardar(true)}
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          Guardar y ver vista previa
         </button>
       </div>
     </div>
