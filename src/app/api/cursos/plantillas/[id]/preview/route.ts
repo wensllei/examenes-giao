@@ -1,6 +1,6 @@
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { generarDiplomaPdf, type CajaPdf, type FuenteId } from "@/lib/diplomas/generar-diploma";
+import { generarDiplomaPdf, type CajaPdf, type CajaTexto, type FuenteId } from "@/lib/diplomas/generar-diploma";
 import { generarQrConCodigoPng, urlValidacion } from "@/lib/qr";
 
 /** PDF de muestra (texto de relleno) para revisar el resultado de las
@@ -35,21 +35,30 @@ export async function GET(
     ? await generarQrConCodigoPng(urlValidacion(codigoEjemplo), codigoEjemplo, 400)
     : null;
 
-  const pdfBytes = await generarDiplomaPdf({
-    plantillaBytes,
-    fuente: plantilla.fuente as FuenteId,
-    cajaNombre: plantilla.caja_nombre as unknown as CajaPdf,
-    cajaTitulo: plantilla.caja_titulo as unknown as CajaPdf | null,
-    cajaFecha: plantilla.caja_fecha as unknown as CajaPdf | null,
-    cajaQr: plantilla.caja_qr as unknown as CajaPdf | null,
-    nombre: "Nombre de Ejemplo Completo",
-    tituloCurso: "Título del curso de ejemplo",
-    fecha: new Date().toLocaleDateString("es-MX", {
-      dateStyle: "long",
-      timeZone: "America/Mexico_City",
-    }),
-    qrPngBuffer,
-  });
+  let pdfBytes: Uint8Array;
+  try {
+    pdfBytes = await generarDiplomaPdf({
+      plantillaBytes,
+      fuente: plantilla.fuente as FuenteId,
+      fuenteCustomNombre: plantilla.fuente_custom_nombre,
+      cajaNombre: plantilla.caja_nombre as unknown as CajaPdf,
+      cajaTitulo: plantilla.caja_titulo as unknown as CajaPdf | null,
+      cajaFecha: plantilla.caja_fecha as unknown as CajaPdf | null,
+      cajaQr: plantilla.caja_qr as unknown as CajaPdf | null,
+      cajasTexto: plantilla.cajas_texto as unknown as CajaTexto[],
+      nombre: "Nombre de Ejemplo Completo",
+      tituloCurso: "Título del curso de ejemplo",
+      fecha: new Date().toLocaleDateString("es-MX", {
+        dateStyle: "long",
+        timeZone: "America/Mexico_City",
+      }),
+      qrPngBuffer,
+    });
+  } catch (err) {
+    console.error("[preview plantilla]", err);
+    const mensaje = err instanceof Error ? err.message : "No se pudo generar el PDF.";
+    return new Response(mensaje, { status: 500 });
+  }
 
   return new Response(new Uint8Array(pdfBytes), {
     headers: {

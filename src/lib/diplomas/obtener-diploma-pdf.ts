@@ -1,5 +1,5 @@
 import type { createAdminClient } from "@/lib/supabase/admin";
-import { generarDiplomaPdf, type CajaPdf, type FuenteId } from "./generar-diploma";
+import { generarDiplomaPdf, type CajaPdf, type CajaTexto, type FuenteId } from "./generar-diploma";
 import { generarQrConCodigoPng, urlValidacion } from "@/lib/qr";
 
 type FilaDiploma = {
@@ -41,10 +41,12 @@ async function generarPdfDesdeFila(
   const pdf = await generarDiplomaPdf({
     plantillaBytes,
     fuente: plantilla.fuente as FuenteId,
+    fuenteCustomNombre: plantilla.fuente_custom_nombre,
     cajaNombre: plantilla.caja_nombre as unknown as CajaPdf,
     cajaTitulo: plantilla.caja_titulo as unknown as CajaPdf | null,
     cajaFecha: plantilla.caja_fecha as unknown as CajaPdf | null,
     cajaQr: plantilla.caja_qr as unknown as CajaPdf | null,
+    cajasTexto: plantilla.cajas_texto as unknown as CajaTexto[],
     nombre: diploma.nombre_impreso,
     tituloCurso: diploma.titulo_curso_impreso,
     fecha: new Date(diploma.emitido_en).toLocaleDateString("es-MX", {
@@ -91,4 +93,79 @@ export async function generarPdfDeDiplomaPorCodigo(
 
   if (!diploma) return null;
   return generarPdfDesdeFila(supabase, diploma);
+}
+
+const CODIGO_PREVIA_EJEMPLO = "00000000-0000-4000-8000-000000000000";
+
+/**
+ * Vista previa EN VIVO de un participante real — a diferencia de
+ * generarPdfDe*, no requiere (ni crea) una fila en `diplomas`: lee
+ * directamente `curso_participantes` + `cursos`, así el admin puede ver
+ * exactamente cómo va a salir el diploma de cualquier persona de la lista
+ * antes de generar los 300. Si el participante ya tiene un diploma emitido
+ * se reutiliza su código de validación real (mismo QR que saldrá impreso);
+ * si no, se usa un código de ejemplo fijo solo para previsualizar el QR —
+ * nunca se guarda nada.
+ */
+export async function generarPdfPreviaParticipante(
+  supabase: ReturnType<typeof createAdminClient>,
+  idCurso: number,
+  idParticipante: number
+): Promise<{ pdf: Uint8Array; nombreArchivo: string } | null> {
+  const { data: curso } = await supabase
+    .from("cursos")
+    .select("*, plantillas_diploma(*)")
+    .eq("id_curso", idCurso)
+    .single();
+
+  if (!curso || !curso.plantillas_diploma) return null;
+  const plantilla = curso.plantillas_diploma;
+
+  const { data: participante } = await supabase
+    .from("curso_participantes")
+    .select("*")
+    .eq("id_participante", idParticipante)
+    .eq("parent_curso", idCurso)
+    .maybeSingle();
+
+  if (!participante) return null;
+
+  const resp = await fetch(plantilla.pdf_url);
+  if (!resp.ok) return null;
+  const plantillaBytes = new Uint8Array(await resp.arrayBuffer());
+
+  let codigoQr: string | null = null;
+  let fecha = new Date();
+  if (curso.validado_por_inaciep) {
+    const { data: diplomaExistente } = await supabase
+      .from("diplomas")
+      .select("codigo_validacion, emitido_en")
+      .eq("parent_curso_part", idParticipante)
+      .maybeSingle();
+    codigoQr = diplomaExistente?.codigo_validacion ?? CODIGO_PREVIA_EJEMPLO;
+    if (diplomaExistente?.emitido_en) fecha = new Date(diplomaExistente.emitido_en);
+  }
+
+  const qrPngBuffer = codigoQr ? await generarQrConCodigoPng(urlValidacion(codigoQr), codigoQr) : null;
+
+  const pdf = await generarDiplomaPdf({
+    plantillaBytes,
+    fuente: plantilla.fuente as FuenteId,
+    fuenteCustomNombre: plantilla.fuente_custom_nombre,
+    cajaNombre: plantilla.caja_nombre as unknown as CajaPdf,
+    cajaTitulo: plantilla.caja_titulo as unknown as CajaPdf | null,
+    cajaFecha: plantilla.caja_fecha as unknown as CajaPdf | null,
+    cajaQr: plantilla.caja_qr as unknown as CajaPdf | null,
+    cajasTexto: plantilla.cajas_texto as unknown as CajaTexto[],
+    nombre: participante.nombre,
+    tituloCurso: curso.titulo,
+    fecha: fecha.toLocaleDateString("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }),
+    qrPngBuffer,
+  });
+
+  const nombreArchivo = `vista-previa-${participante.nombre
+    .replace(/[^a-z0-9]+/gi, "-")
+    .toLowerCase()}.pdf`;
+
+  return { pdf, nombreArchivo };
 }

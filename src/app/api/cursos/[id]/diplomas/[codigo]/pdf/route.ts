@@ -13,7 +13,14 @@ export async function GET(
   const ver = new URL(request.url).searchParams.get("ver") === "1";
 
   const supabase = createAdminClient();
-  const resultado = await generarPdfDeDiplomaPorCodigo(supabase, codigo);
+  let resultado;
+  try {
+    resultado = await generarPdfDeDiplomaPorCodigo(supabase, codigo);
+  } catch (err) {
+    console.error("[diplomas/pdf]", err);
+    const mensaje = err instanceof Error ? err.message : "No se pudo generar el PDF.";
+    return new Response(mensaje, { status: 500 });
+  }
 
   if (!resultado) {
     return new Response("Diploma no encontrado.", { status: 404 });

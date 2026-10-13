@@ -24,6 +24,11 @@ export type CajaPdf = {
   tamanoFuente?: number;
 };
 
+/** Caja de texto libre — mismo shape que CajaPdf, pero con contenido literal
+ * fijo (no ligado a datos del participante/curso), definido por el admin en
+ * el picker (ej. "Firma del director", un lema institucional). */
+export type CajaTexto = CajaPdf & { id: string; texto: string };
+
 const ARCHIVO_POR_FUENTE: Partial<Record<FuenteId, string>> = {
   eb_garamond: "eb-garamond.ttf",
   montserrat: "montserrat.ttf",
@@ -39,17 +44,61 @@ function cargarFuenteBytes(archivo: string): Buffer {
   return bytes;
 }
 
-async function embedFuente(pdfDoc: PDFDocument, fuenteId: FuenteId | null | undefined): Promise<PDFFont> {
+// User-agent viejo: la API CSS2 de Google Fonts responde con .ttf directo
+// (en vez de .woff2) a navegadores que no anuncian soporte woff2 — mismo
+// truco ya usado para empaquetar Roboto Mono/EB Garamond/Montserrat en
+// public/fonts, aplicado aquí en tiempo real porque la fuente no se conoce
+// de antemano (la escribe el admin). Cache por familia: una plantilla con
+// 300 participantes hace una sola descarga real, no 300.
+const UA_VIEJO =
+  "Mozilla/5.0 (Windows NT 6.1) AppleWebKit/534.34 (KHTML, like Gecko) PhantomJS/1.9.7 Safari/534.34";
+const fuenteGoogleBytesCache = new Map<string, Buffer>();
+
+async function cargarFuenteGoogleBytes(familia: string): Promise<Buffer> {
+  const clave = familia.trim().toLowerCase();
+  const cacheada = fuenteGoogleBytesCache.get(clave);
+  if (cacheada) return cacheada;
+
+  const cssUrl = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(familia.trim())}&display=swap`;
+  const cssResp = await fetch(cssUrl, { headers: { "User-Agent": UA_VIEJO } });
+  if (!cssResp.ok) {
+    throw new Error(`No se encontró la familia "${familia}" en Google Fonts.`);
+  }
+  const css = await cssResp.text();
+  const match = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.ttf)\)/);
+  if (!match) {
+    throw new Error(`Google Fonts no devolvió un archivo .ttf para "${familia}".`);
+  }
+
+  const ttfResp = await fetch(match[1]);
+  if (!ttfResp.ok) {
+    throw new Error(`No se pudo descargar el archivo de la fuente "${familia}".`);
+  }
+  const bytes = Buffer.from(await ttfResp.arrayBuffer());
+  fuenteGoogleBytesCache.set(clave, bytes);
+  return bytes;
+}
+
+async function embedFuente(
+  pdfDoc: PDFDocument,
+  fuenteId: FuenteId | null | undefined,
+  fuenteCustomNombre?: string | null
+): Promise<PDFFont> {
   if (fuenteId === "helvetica") return pdfDoc.embedFont(StandardFonts.Helvetica);
   if (fuenteId === "times_roman") return pdfDoc.embedFont(StandardFonts.TimesRoman);
 
-  const archivo = ARCHIVO_POR_FUENTE[fuenteId ?? "eb_garamond"] ?? ARCHIVO_POR_FUENTE.eb_garamond!;
   pdfDoc.registerFontkit(fontkit);
   // subset:true tiene un bug real en pdf-lib — pierde glifos al recortar la
   // fuente (letras normales como n/s/l/i/u/b desaparecían del diploma,
   // aunque el texto extraído/copiado seguía viéndose correcto). Se
   // incrusta la fuente completa; el costo en tamaño (~100-400KB) es
   // irrelevante para un PDF de una sola página.
+  if (fuenteId === "custom" && fuenteCustomNombre) {
+    const bytes = await cargarFuenteGoogleBytes(fuenteCustomNombre);
+    return pdfDoc.embedFont(bytes, { subset: false });
+  }
+
+  const archivo = ARCHIVO_POR_FUENTE[fuenteId ?? "eb_garamond"] ?? ARCHIVO_POR_FUENTE.eb_garamond!;
   return pdfDoc.embedFont(cargarFuenteBytes(archivo), { subset: false });
 }
 
@@ -60,6 +109,7 @@ async function embedFuente(pdfDoc: PDFDocument, fuenteId: FuenteId | null | unde
  * horizontalmente según `caja.alineacion` (por defecto "centro").
  */
 function dibujarTexto(page: PDFPage, font: PDFFont, texto: string, caja: CajaPdf, color: Color) {
+  if (!texto.trim()) return;
   const tamanoMax = caja.tamanoFuente ?? Math.min(caja.alto * 0.7, 36);
   const padding = caja.ancho * 0.05;
   let size = tamanoMax;
@@ -100,10 +150,12 @@ function dibujarTexto(page: PDFPage, font: PDFFont, texto: string, caja: CajaPdf
 export async function generarDiplomaPdf(params: {
   plantillaBytes: Uint8Array;
   fuente?: FuenteId | null;
+  fuenteCustomNombre?: string | null;
   cajaNombre: CajaPdf;
   cajaTitulo?: CajaPdf | null;
   cajaFecha?: CajaPdf | null;
   cajaQr?: CajaPdf | null;
+  cajasTexto?: CajaTexto[] | null;
   nombre: string;
   tituloCurso?: string | null;
   fecha?: string | null;
@@ -112,10 +164,12 @@ export async function generarDiplomaPdf(params: {
   const {
     plantillaBytes,
     fuente,
+    fuenteCustomNombre,
     cajaNombre,
     cajaTitulo,
     cajaFecha,
     cajaQr,
+    cajasTexto,
     nombre,
     tituloCurso,
     fecha,
@@ -123,7 +177,7 @@ export async function generarDiplomaPdf(params: {
   } = params;
 
   const pdfDoc = await PDFDocument.load(plantillaBytes);
-  const font = await embedFuente(pdfDoc, fuente);
+  const font = await embedFuente(pdfDoc, fuente, fuenteCustomNombre);
   const page = pdfDoc.getPages()[0];
   const negro = rgb(0.06, 0.09, 0.16); // #0f172a, mismo tono que el resto del sistema
 
@@ -150,6 +204,12 @@ export async function generarDiplomaPdf(params: {
       width: cajaQr.ancho,
       height: cajaQr.alto,
     });
+  }
+
+  // Cajas de texto libre — contenido literal fijo por plantilla, igual en
+  // todos los diplomas que salgan de ella (no viene del participante/curso).
+  for (const caja of cajasTexto ?? []) {
+    dibujarTexto(page, font, caja.texto.normalize("NFC"), caja, negro);
   }
 
   return pdfDoc.save();

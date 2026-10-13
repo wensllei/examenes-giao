@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/toast/toast-context";
 import { guardarCajasPlantilla } from "../../actions";
 import { FUENTES, type FuenteId } from "@/lib/diplomas/fuentes";
-import type { CajaPdf, Alineacion } from "@/lib/diplomas/generar-diploma";
+import type { CajaPdf, CajaTexto, Alineacion } from "@/lib/diplomas/generar-diploma";
 
 const ALINEACION_LABEL: Record<Alineacion, string> = {
   izquierda: "Izquierda",
@@ -30,11 +30,16 @@ const CAMPO_COLOR: Record<Campo, string> = {
   qr: "#7a1730",
 };
 
-/** Texto de muestra dentro de cada caja — nombre genérico para probar el
- * posicionamiento sin tener que abrir la vista previa del PDF cada vez.
+/** Color compartido por todas las cajas de texto libre — distinto de los
+ * 4 campos fijos. */
+const COLOR_TEXTO_LIBRE = "#6d28d9";
+
+/** Texto de muestra dentro de cada caja fija — nombre genérico para probar
+ * el posicionamiento sin tener que abrir la vista previa del PDF cada vez.
  * Es una aproximación (fuente del navegador, no la del PDF): sirve para
  * ubicar, no para ver el resultado pixel-perfecto — para eso está
- * "Guardar y ver vista previa". */
+ * "Guardar y ver vista previa". Las cajas de texto libre, en cambio, sí
+ * muestran su contenido real (es literal, no hay nada que aproximar). */
 const TEXTO_MUESTRA: Record<Exclude<Campo, "qr">, string> = {
   nombre: "Juan Pérez López",
   titulo: "Título del curso de ejemplo",
@@ -92,20 +97,33 @@ function esquinaEnPunto(x: number, y: number, caja: CajaPx): Esquina | null {
   return null;
 }
 
+function esCampoFijo(id: string): id is Campo {
+  return (CAMPOS as string[]).includes(id);
+}
+
+function generarIdTexto(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `texto-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function PlantillaPicker({
   idPlantilla,
   pdfUrl,
   anchoPt,
   altoPt,
   cajasIniciales,
+  cajasTextoIniciales,
   fuenteInicial,
+  fuenteCustomNombreInicial,
 }: {
   idPlantilla: number;
   pdfUrl: string;
   anchoPt: number;
   altoPt: number;
   cajasIniciales: Cajas;
+  cajasTextoIniciales: CajaTexto[];
   fuenteInicial: FuenteId;
+  fuenteCustomNombreInicial: string | null;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -116,17 +134,29 @@ export function PlantillaPicker({
   const [zoom, setZoom] = useState(1);
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
-  const [campoActivo, setCampoActivo] = useState<Campo>("nombre");
-  const [campoSeleccionado, setCampoSeleccionado] = useState<Campo | null>(null);
+  const [campoActivo, setCampoActivo] = useState<string>("nombre");
+  const [campoSeleccionado, setCampoSeleccionado] = useState<string | null>(null);
   const [cajas, setCajas] = useState<Cajas>(cajasIniciales);
+  const [cajasTexto, setCajasTexto] = useState<CajaTexto[]>(cajasTextoIniciales);
   const [fuente, setFuente] = useState<FuenteId>(fuenteInicial);
+  const [fuenteCustomNombre, setFuenteCustomNombre] = useState(fuenteCustomNombreInicial ?? "");
   const [guardando, setGuardando] = useState(false);
   const [clipboard, setClipboard] = useState<Clipboard | null>(null);
-  const [menu, setMenu] = useState<{ x: number; y: number; campo: Campo } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; campo: string } | null>(null);
   const [cajaTemporalPx, setCajaTemporalPx] = useState<CajaPx | null>(null);
+  // Espejo del arrastre actual, SOLO con lo que el render necesita (campo/
+  // modo/esquina) — arrastreRef sigue siendo la fuente de verdad para los
+  // handlers de mouse (no dispara renders en cada pixel), pero leer un ref
+  // directamente dentro del JSX dispara la regla react-hooks/refs; este
+  // estado evita eso sin cambiar el comportamiento.
+  const [arrastreVisual, setArrastreVisual] = useState<{
+    campo: string;
+    modo: ModoArrastre;
+    esquina?: Esquina;
+  } | null>(null);
   const arrastreRef = useRef<{
     modo: ModoArrastre;
-    campo: Campo;
+    campo: string;
     esquina?: Esquina;
     inicioPuntero: { x: number; y: number };
     cajaOriginalPx: CajaPx;
@@ -135,6 +165,67 @@ export function PlantillaPicker({
   // re-renderizar a otra escala (zoom) sin volver a descargar el PDF.
   const paginaPdfRef = useRef<import("pdfjs-dist").PDFPageProxy | null>(null);
   const escalaBaseRef = useRef(1);
+
+  // -- Lookups genéricos: tratan los 4 campos fijos y las cajas de texto
+  // libre (un arreglo que crece/encoge) bajo la misma interfaz por id, para
+  // no duplicar toda la lógica de dibujar/mover/redimensionar/eliminar. --
+  function obtenerCaja(id: string): CajaPdf | null {
+    if (esCampoFijo(id)) return cajas[id];
+    return cajasTexto.find((c) => c.id === id) ?? null;
+  }
+
+  function listaIds(): string[] {
+    return [...CAMPOS, ...cajasTexto.map((c) => c.id)];
+  }
+
+  function colorDe(id: string): string {
+    return esCampoFijo(id) ? CAMPO_COLOR[id] : COLOR_TEXTO_LIBRE;
+  }
+
+  function etiquetaDe(id: string): string {
+    if (esCampoFijo(id)) return CAMPO_LABEL[id];
+    const texto = cajasTexto.find((c) => c.id === id)?.texto ?? "";
+    if (!texto.trim()) return "Texto (vacío)";
+    return texto.length > 22 ? `${texto.slice(0, 22)}…` : texto;
+  }
+
+  function actualizarCaja(id: string, caja: CajaPdf) {
+    if (esCampoFijo(id)) {
+      setCajas((prev) => ({ ...prev, [id]: caja }));
+    } else {
+      setCajasTexto((prev) => prev.map((c) => (c.id === id ? { ...c, ...caja } : c)));
+    }
+  }
+
+  function quitarItem(id: string) {
+    if (esCampoFijo(id)) {
+      if (id === "nombre") return;
+      setCajas((prev) => ({ ...prev, [id]: null }));
+    } else {
+      setCajasTexto((prev) => prev.filter((c) => c.id !== id));
+    }
+  }
+
+  function agregarCajaTexto() {
+    const ancho = anchoPt * 0.4;
+    const alto = Math.max(16, altoPt * 0.05);
+    const nueva: CajaTexto = {
+      id: generarIdTexto(),
+      texto: "Texto nuevo",
+      x: (anchoPt - ancho) / 2,
+      y: altoPt * 0.25 - cajasTexto.length * (alto + 6),
+      ancho,
+      alto,
+      alineacion: "centro",
+    };
+    setCajasTexto((prev) => [...prev, nueva]);
+    setCampoActivo(nueva.id);
+    setCampoSeleccionado(nueva.id);
+  }
+
+  function cambiarTextoLibre(id: string, texto: string) {
+    setCajasTexto((prev) => prev.map((c) => (c.id === id ? { ...c, texto } : c)));
+  }
 
   /** Rasteriza la página al canvas con la escala dada (px por punto PDF). */
   async function dibujarPagina(scale: number) {
@@ -207,7 +298,7 @@ export function PlantillaPicker({
   }
 
   // Suprimir/Retroceso elimina la caja seleccionada (si no se está
-  // escribiendo en un input/select — ahí Backspace debe borrar texto).
+  // escribiendo en un input/select/textarea — ahí Backspace debe borrar texto).
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
@@ -215,12 +306,11 @@ export function PlantillaPicker({
       const tag = (document.activeElement?.tagName ?? "").toUpperCase();
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       e.preventDefault();
-      quitarCaja(campoSeleccionado);
+      quitarItem(campoSeleccionado);
       setCampoSeleccionado(null);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campoSeleccionado]);
 
   // Cierra el menú contextual al hacer clic en cualquier otro lugar.
@@ -245,17 +335,19 @@ export function PlantillaPicker({
 
     // 1) ¿cae en una esquina o dentro de la caja ya seleccionada? -> redimensionar/mover esa misma.
     if (campoSeleccionado) {
-      const cajaSel = cajas[campoSeleccionado];
+      const cajaSel = obtenerCaja(campoSeleccionado);
       if (cajaSel) {
         const px = cajaPdfAPx(cajaSel, escala, altoPt);
         const esquina = esquinaEnPunto(p.x, p.y, px);
         if (esquina) {
           arrastreRef.current = { modo: "redimensionar", campo: campoSeleccionado, esquina, inicioPuntero: p, cajaOriginalPx: px };
+          setArrastreVisual({ modo: "redimensionar", campo: campoSeleccionado, esquina });
           setCajaTemporalPx(px);
           return;
         }
         if (puntoEnCaja(p.x, p.y, px)) {
           arrastreRef.current = { modo: "mover", campo: campoSeleccionado, inicioPuntero: p, cajaOriginalPx: px };
+          setArrastreVisual({ modo: "mover", campo: campoSeleccionado });
           setCajaTemporalPx(px);
           return;
         }
@@ -263,14 +355,15 @@ export function PlantillaPicker({
     }
 
     // 2) ¿cae dentro de cualquier otra caja existente? -> seleccionarla y empezar a moverla.
-    for (const campo of CAMPOS) {
-      const caja = cajas[campo];
+    for (const id of listaIds()) {
+      const caja = obtenerCaja(id);
       if (!caja) continue;
       const px = cajaPdfAPx(caja, escala, altoPt);
       if (puntoEnCaja(p.x, p.y, px)) {
-        setCampoSeleccionado(campo);
-        setCampoActivo(campo);
-        arrastreRef.current = { modo: "mover", campo, inicioPuntero: p, cajaOriginalPx: px };
+        setCampoSeleccionado(id);
+        setCampoActivo(id);
+        arrastreRef.current = { modo: "mover", campo: id, inicioPuntero: p, cajaOriginalPx: px };
+        setArrastreVisual({ modo: "mover", campo: id });
         setCajaTemporalPx(px);
         return;
       }
@@ -284,6 +377,7 @@ export function PlantillaPicker({
       inicioPuntero: p,
       cajaOriginalPx: { x: p.x, y: p.y, ancho: 0, alto: 0 },
     };
+    setArrastreVisual({ modo: "dibujar", campo: campoActivo });
     setCajaTemporalPx({ x: p.x, y: p.y, ancho: 0, alto: 0 });
   }
 
@@ -348,6 +442,7 @@ export function PlantillaPicker({
   function onMouseUp() {
     const arrastre = arrastreRef.current;
     arrastreRef.current = null;
+    setArrastreVisual(null);
     if (!arrastre || !cajaTemporalPx) {
       setCajaTemporalPx(null);
       return;
@@ -357,86 +452,79 @@ export function PlantillaPicker({
       return;
     }
 
-    const previa = cajas[arrastre.campo];
+    const previa = obtenerCaja(arrastre.campo);
     const cajaPdf: CajaPdf = {
       ...pxACajaPdf(cajaTemporalPx, escala, altoPt),
       alineacion: previa?.alineacion ?? "centro",
       tamanoFuente: previa?.tamanoFuente,
     };
-    setCajas((prev) => ({ ...prev, [arrastre.campo]: cajaPdf }));
+    actualizarCaja(arrastre.campo, cajaPdf);
     if (arrastre.modo === "dibujar") setCampoSeleccionado(arrastre.campo);
     setCajaTemporalPx(null);
   }
 
-  function quitarCaja(campo: Exclude<Campo, "nombre">) {
-    setCajas((prev) => ({ ...prev, [campo]: null }));
-  }
-
   function cambiarAlineacion(alineacion: Alineacion) {
-    setCajas((prev) => {
-      const actual = prev[campoActivo];
-      if (!actual) return prev;
-      return { ...prev, [campoActivo]: { ...actual, alineacion } };
-    });
+    const actual = obtenerCaja(campoActivo);
+    if (!actual) return;
+    actualizarCaja(campoActivo, { ...actual, alineacion });
   }
 
   function cambiarTamanoFuente(valor: string) {
-    setCajas((prev) => {
-      const actual = prev[campoActivo];
-      if (!actual) return prev;
-      const n = valor === "" ? undefined : Number(valor);
-      return { ...prev, [campoActivo]: { ...actual, tamanoFuente: n } };
-    });
+    const actual = obtenerCaja(campoActivo);
+    if (!actual) return;
+    const n = valor === "" ? undefined : Number(valor);
+    actualizarCaja(campoActivo, { ...actual, tamanoFuente: n });
   }
 
-  function copiarCaja(campo: Campo) {
-    const c = cajas[campo];
+  function copiarCaja(id: string) {
+    const c = obtenerCaja(id);
     if (!c) return;
     setClipboard({ ancho: c.ancho, alto: c.alto, alineacion: c.alineacion, tamanoFuente: c.tamanoFuente });
     showToast("success", "Caja copiada — usa \"Pegar\" en otro campo para aplicar el mismo tamaño.");
   }
 
-  function cortarCaja(campo: Campo) {
-    copiarCaja(campo);
-    if (campo !== "nombre") {
-      quitarCaja(campo);
-      if (campoSeleccionado === campo) setCampoSeleccionado(null);
+  function cortarCaja(id: string) {
+    copiarCaja(id);
+    if (id !== "nombre") {
+      quitarItem(id);
+      if (campoSeleccionado === id) setCampoSeleccionado(null);
     }
   }
 
-  function pegarEnCaja(campo: Campo) {
+  function pegarEnCaja(id: string) {
     if (!clipboard) return;
-    setCajas((prev) => {
-      const actual = prev[campo];
-      const base = actual ?? {
-        x: (anchoPt - clipboard.ancho) / 2,
-        y: (altoPt - clipboard.alto) / 2,
-        ancho: clipboard.ancho,
-        alto: clipboard.alto,
-      };
-      return {
-        ...prev,
-        [campo]: {
-          ...base,
-          ancho: clipboard.ancho,
-          alto: clipboard.alto,
-          alineacion: clipboard.alineacion,
-          tamanoFuente: clipboard.tamanoFuente,
-        },
-      };
+    const actual = obtenerCaja(id);
+    const base = actual ?? {
+      x: (anchoPt - clipboard.ancho) / 2,
+      y: (altoPt - clipboard.alto) / 2,
+      ancho: clipboard.ancho,
+      alto: clipboard.alto,
+    };
+    actualizarCaja(id, {
+      ...base,
+      ancho: clipboard.ancho,
+      alto: clipboard.alto,
+      alineacion: clipboard.alineacion,
+      tamanoFuente: clipboard.tamanoFuente,
     });
-    setCampoActivo(campo);
-    setCampoSeleccionado(campo);
+    setCampoActivo(id);
+    setCampoSeleccionado(id);
   }
 
   async function guardar(previsualizar = false) {
+    if (fuente === "custom" && !fuenteCustomNombre.trim()) {
+      showToast("error", "Escribe el nombre de la familia de Google Fonts.");
+      return;
+    }
     setGuardando(true);
     const r = await guardarCajasPlantilla(idPlantilla, {
       caja_nombre: cajas.nombre,
       caja_titulo: cajas.titulo,
       caja_fecha: cajas.fecha,
       caja_qr: cajas.qr,
+      cajas_texto: cajasTexto,
       fuente,
+      fuente_custom_nombre: fuente === "custom" ? fuenteCustomNombre.trim() : null,
     });
     setGuardando(false);
     if (!r.ok) {
@@ -450,6 +538,9 @@ export function PlantillaPicker({
       router.push("/admin/cursos/plantillas");
     }
   }
+
+  const cajaActivaActual = obtenerCaja(campoActivo);
+  const activaEsTextoLibre = !esCampoFijo(campoActivo);
 
   return (
     <div className="flex flex-col gap-4">
@@ -469,7 +560,34 @@ export function PlantillaPicker({
             </option>
           ))}
         </select>
+        {fuente === "custom" && (
+          <>
+            <input
+              type="text"
+              value={fuenteCustomNombre}
+              onChange={(e) => setFuenteCustomNombre(e.target.value)}
+              placeholder="Nombre exacto en Google Fonts, ej. Playfair Display"
+              className="w-72 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            />
+            <a
+              href="https://fonts.google.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-medium text-[#0d1b42] hover:underline"
+            >
+              Buscar en fonts.google.com ↗
+            </a>
+          </>
+        )}
       </div>
+      {fuente === "custom" && (
+        <p className="-mt-2 text-xs text-slate-400">
+          Se descarga de Google Fonts al generar cada diploma (una sola vez por
+          lote, no por diploma). Escribe el nombre tal cual aparece en Google
+          Fonts, respetando mayúsculas y espacios.
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-medium text-slate-700">Editando caja:</p>
         {CAMPOS.map((campo) => (
@@ -495,11 +613,40 @@ export function PlantillaPicker({
             {campo !== "nombre" && cajas[campo] && " ✓"}
           </button>
         ))}
-        {campoActivo !== "nombre" && cajas[campoActivo] && (
+        <div className="mx-1 h-5 w-px bg-slate-200" />
+        {cajasTexto.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            onClick={() => {
+              setCampoActivo(c.id);
+              setCampoSeleccionado(c.id);
+            }}
+            className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
+              campoActivo === c.id ? "text-white" : "border-slate-300 text-slate-600 hover:bg-slate-100"
+            }`}
+            style={
+              campoActivo === c.id
+                ? { backgroundColor: COLOR_TEXTO_LIBRE, borderColor: COLOR_TEXTO_LIBRE }
+                : undefined
+            }
+          >
+            {etiquetaDe(c.id)}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={agregarCajaTexto}
+          className="rounded-lg border border-dashed px-3 py-1.5 text-sm font-medium transition hover:bg-slate-100"
+          style={{ borderColor: COLOR_TEXTO_LIBRE, color: COLOR_TEXTO_LIBRE }}
+        >
+          + Caja de texto
+        </button>
+        {esCampoFijo(campoActivo) && campoActivo !== "nombre" && cajas[campoActivo as Campo] && (
           <button
             type="button"
             onClick={() => {
-              quitarCaja(campoActivo);
+              quitarItem(campoActivo);
               setCampoSeleccionado(null);
             }}
             className="text-xs font-medium text-red-600 hover:underline"
@@ -507,12 +654,39 @@ export function PlantillaPicker({
             Quitar esta caja
           </button>
         )}
+        {activaEsTextoLibre && (
+          <button
+            type="button"
+            onClick={() => {
+              quitarItem(campoActivo);
+              setCampoActivo("nombre");
+              setCampoSeleccionado(null);
+            }}
+            className="text-xs font-medium text-red-600 hover:underline"
+          >
+            Eliminar esta caja de texto
+          </button>
+        )}
       </div>
-      {campoActivo !== "qr" && cajas[campoActivo] && (
+
+      {activaEsTextoLibre && (
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-slate-700">Texto de esta caja</span>
+          <input
+            type="text"
+            value={cajasTexto.find((c) => c.id === campoActivo)?.texto ?? ""}
+            onChange={(e) => cambiarTextoLibre(campoActivo, e.target.value)}
+            placeholder="Ej. Lic. María Ruiz — Directora General"
+            className="w-full max-w-xl rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          />
+        </label>
+      )}
+
+      {campoActivo !== "qr" && cajaActivaActual && (
         <div className="flex items-center gap-2">
           <p className="text-sm font-medium text-slate-700">Alineación del texto:</p>
           {(Object.keys(ALINEACION_LABEL) as Alineacion[]).map((a) => {
-            const actual = (cajas[campoActivo]?.alineacion ?? "centro") === a;
+            const actual = (cajaActivaActual.alineacion ?? "centro") === a;
             return (
               <button
                 key={a}
@@ -537,7 +711,7 @@ export function PlantillaPicker({
             min={6}
             max={72}
             placeholder="auto"
-            value={cajas[campoActivo]?.tamanoFuente ?? ""}
+            value={cajaActivaActual.tamanoFuente ?? ""}
             onChange={(e) => cambiarTamanoFuente(e.target.value)}
             className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
           />
@@ -603,12 +777,14 @@ export function PlantillaPicker({
             onMouseUp={onMouseUp}
             onMouseLeave={onMouseUp}
           >
-            {CAMPOS.map((campo) => {
-              const enArrastre = arrastreRef.current?.campo === campo && cajaTemporalPx;
-              const caja = cajas[campo];
+            {listaIds().map((id) => {
+              const enArrastre = arrastreVisual?.campo === id && cajaTemporalPx;
+              const caja = obtenerCaja(id);
               if (!caja && !enArrastre) return null;
               const px = enArrastre ? cajaTemporalPx! : cajaPdfAPx(caja!, escala, altoPt);
-              const seleccionada = campoSeleccionado === campo;
+              const seleccionada = campoSeleccionado === id;
+              const color = colorDe(id);
+              const fijo = esCampoFijo(id);
 
               // Aproxima el tamaño de letra que usaría el PDF (mismo cálculo
               // que el autoajuste del servidor si no hay tamaño fijado),
@@ -623,46 +799,47 @@ export function PlantillaPicker({
                     ? "flex-end"
                     : "center";
 
+              const textoMostrado = fijo
+                ? id === "qr"
+                  ? null
+                  : TEXTO_MUESTRA[id as Exclude<Campo, "qr">]
+                : cajasTexto.find((c) => c.id === id)?.texto || "";
+
               return (
                 <div
-                  key={campo}
+                  key={id}
                   className="absolute flex items-center overflow-hidden whitespace-nowrap border-2 px-1"
                   style={{
                     left: px.x,
                     top: px.y,
                     width: px.ancho,
                     height: px.alto,
-                    borderColor: CAMPO_COLOR[campo],
-                    backgroundColor: `${CAMPO_COLOR[campo]}22`,
+                    borderColor: color,
+                    backgroundColor: `${color}22`,
                     justifyContent: justify,
                     cursor: seleccionada ? "move" : "pointer",
                   }}
-                  title={CAMPO_LABEL[campo]}
+                  title={fijo ? CAMPO_LABEL[id as Campo] : etiquetaDe(id)}
                   onContextMenu={(e) => {
                     e.preventDefault();
-                    if (!cajas[campo]) return;
-                    setCampoSeleccionado(campo);
-                    setCampoActivo(campo);
-                    setMenu({ x: e.clientX, y: e.clientY, campo });
+                    if (!obtenerCaja(id)) return;
+                    setCampoSeleccionado(id);
+                    setCampoActivo(id);
+                    setMenu({ x: e.clientX, y: e.clientY, campo: id });
                   }}
                 >
-                  {campo === "qr" ? (
+                  {id === "qr" ? (
                     <span
                       className="flex h-full w-full items-center justify-center text-[9px] font-semibold"
-                      style={{ color: CAMPO_COLOR.qr }}
+                      style={{ color }}
                     >
                       QR
                     </span>
                   ) : (
-                    <span style={{ fontSize: tamanoPx, color: CAMPO_COLOR[campo], lineHeight: 1 }}>
-                      {TEXTO_MUESTRA[campo as Exclude<Campo, "qr">]}
-                    </span>
+                    <span style={{ fontSize: tamanoPx, color, lineHeight: 1 }}>{textoMostrado}</span>
                   )}
-                  <span
-                    className="absolute -top-4 left-0 text-[9px] font-semibold"
-                    style={{ color: CAMPO_COLOR[campo] }}
-                  >
-                    {CAMPO_LABEL[campo]}
+                  <span className="absolute -top-4 left-0 text-[9px] font-semibold" style={{ color }}>
+                    {fijo ? CAMPO_LABEL[id as Campo] : "Texto"}
                   </span>
                   {seleccionada &&
                     !enArrastre &&
@@ -671,7 +848,7 @@ export function PlantillaPicker({
                         key={esquina}
                         className="absolute h-2.5 w-2.5 rounded-full border border-white"
                         style={{
-                          backgroundColor: CAMPO_COLOR[campo],
+                          backgroundColor: color,
                           left: esquina === "nw" || esquina === "sw" ? -5 : undefined,
                           right: esquina === "ne" || esquina === "se" ? -5 : undefined,
                           top: esquina === "nw" || esquina === "ne" ? -5 : undefined,
@@ -689,11 +866,11 @@ export function PlantillaPicker({
               // arrastrando al redimensionar; si solo está seleccionada
               // (sin arrastrar), se muestra junto a la esquina inferior
               // derecha por defecto.
-              const arrastre = arrastreRef.current;
+              const arrastre = arrastreVisual;
               const campoMostrar = arrastre?.campo ?? campoSeleccionado;
               if (!campoMostrar) return null;
               const enEsteArrastre = arrastre?.campo === campoMostrar && cajaTemporalPx;
-              const caja = cajas[campoMostrar];
+              const caja = obtenerCaja(campoMostrar);
               if (!caja && !enEsteArrastre) return null;
               const px = enEsteArrastre ? cajaTemporalPx! : cajaPdfAPx(caja!, escala, altoPt);
               const esquina = arrastre?.modo === "redimensionar" ? arrastre.esquina : "se";
@@ -714,7 +891,7 @@ export function PlantillaPicker({
               return (
                 <span
                   className="pointer-events-none absolute z-10 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold text-white shadow"
-                  style={{ left: bx + 8, top: by + 8, backgroundColor: CAMPO_COLOR[campoMostrar] }}
+                  style={{ left: bx + 8, top: by + 8, backgroundColor: colorDe(campoMostrar) }}
                 >
                   {Math.round(px.ancho / escala)}x{Math.round(px.alto / escala)}
                 </span>
@@ -768,7 +945,7 @@ export function PlantillaPicker({
             type="button"
             disabled={menu.campo === "nombre"}
             onClick={() => {
-              if (menu.campo !== "nombre") quitarCaja(menu.campo);
+              if (menu.campo !== "nombre") quitarItem(menu.campo);
               if (campoSeleccionado === menu.campo) setCampoSeleccionado(null);
               setMenu(null);
             }}

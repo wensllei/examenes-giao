@@ -108,6 +108,16 @@ export function CursoParticipantesTable({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
+        {tienePlantilla && participantes.length > 0 && (
+          <a
+            href={`/api/cursos/${idCurso}/participantes/${participantes[0].id_participante}/preview`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
+          >
+            Vista previa (primer participante)
+          </a>
+        )}
         <button
           type="button"
           disabled={generando || !tienePlantilla || seleccionados.size === 0}
@@ -199,6 +209,18 @@ export function CursoParticipantesTable({
                           className="text-xs font-medium text-red-600 hover:underline"
                           confirmMessage={`¿Eliminar el diploma de "${p.nombre}"? Se puede volver a generar cuando quieras.`}
                         />
+                      </div>
+                    ) : tienePlantilla ? (
+                      <div className="flex items-center gap-3">
+                        <span className="text-xs text-slate-400">Sin generar</span>
+                        <a
+                          href={`/api/cursos/${idCurso}/participantes/${p.id_participante}/preview`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-medium text-slate-600 hover:underline"
+                        >
+                          Vista previa
+                        </a>
                       </div>
                     ) : (
                       <span className="text-xs text-slate-400">Sin generar</span>

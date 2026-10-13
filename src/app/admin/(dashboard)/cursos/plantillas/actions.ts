@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionState, FormActionState } from "@/lib/action-state";
-import { medirPaginaPdf, type CajaPdf, type FuenteId, FUENTES } from "@/lib/diplomas/generar-diploma";
+import { medirPaginaPdf, type CajaPdf, type CajaTexto, type FuenteId, FUENTES } from "@/lib/diplomas/generar-diploma";
 
 function esFuenteValida(v: string): v is FuenteId {
   return FUENTES.some((f) => f.id === v);
@@ -144,10 +144,16 @@ export async function guardarCajasPlantilla(
     caja_titulo: CajaPdf | null;
     caja_fecha: CajaPdf | null;
     caja_qr: CajaPdf | null;
+    cajas_texto: CajaTexto[];
     fuente: FuenteId;
+    fuente_custom_nombre: string | null;
   }
 ): Promise<{ ok: boolean; error?: string }> {
   await requireAdmin();
+
+  if (cajas.fuente === "custom" && !cajas.fuente_custom_nombre?.trim()) {
+    return { ok: false, error: "Escribe el nombre de la familia de Google Fonts." };
+  }
 
   const supabase = createAdminClient();
   const { error } = await supabase

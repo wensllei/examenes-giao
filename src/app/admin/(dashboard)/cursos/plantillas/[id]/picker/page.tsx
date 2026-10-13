@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/require-admin";
 import { PlantillaPicker } from "./plantilla-picker";
-import type { CajaPdf, FuenteId } from "@/lib/diplomas/generar-diploma";
+import type { CajaPdf, CajaTexto, FuenteId } from "@/lib/diplomas/generar-diploma";
 
 export default async function PickerPlantillaPage({
   params,
@@ -35,7 +35,8 @@ export default async function PickerPlantillaPage({
       </h1>
       <p className="mb-6 text-sm text-slate-500">
         Dibuja sobre el PDF dónde va cada dato. El nombre del participante
-        es obligatorio; título, fecha y QR son opcionales.
+        es obligatorio; título, fecha y QR son opcionales — y puedes agregar
+        cuantas cajas de texto fijo (literal) quieras, ej. una firma o un lema.
       </p>
 
       <PlantillaPicker
@@ -49,7 +50,9 @@ export default async function PickerPlantillaPage({
           fecha: plantilla.caja_fecha as unknown as CajaPdf | null,
           qr: plantilla.caja_qr as unknown as CajaPdf | null,
         }}
+        cajasTextoIniciales={(plantilla.cajas_texto as unknown as CajaTexto[] | null) ?? []}
         fuenteInicial={plantilla.fuente as FuenteId}
+        fuenteCustomNombreInicial={plantilla.fuente_custom_nombre}
       />
     </div>
   );

@@ -24,17 +24,26 @@ export async function GET(request: Request) {
   const nombresUsados = new Set<string>();
   let alguno = false;
 
-  for (const idParticipante of ids) {
-    const resultado = await generarPdfDeDiploma(supabase, idParticipante);
-    if (!resultado) continue;
-    alguno = true;
+  try {
+    for (const idParticipante of ids) {
+      const resultado = await generarPdfDeDiploma(supabase, idParticipante);
+      if (!resultado) continue;
+      alguno = true;
 
-    let nombre = resultado.nombreArchivo;
-    if (nombresUsados.has(nombre)) {
-      nombre = `${nombre.replace(/\.pdf$/, "")}-${idParticipante}.pdf`;
+      let nombre = resultado.nombreArchivo;
+      if (nombresUsados.has(nombre)) {
+        nombre = `${nombre.replace(/\.pdf$/, "")}-${idParticipante}.pdf`;
+      }
+      nombresUsados.add(nombre);
+      zip.file(nombre, resultado.pdf);
     }
-    nombresUsados.add(nombre);
-    zip.file(nombre, resultado.pdf);
+  } catch (err) {
+    // Si la plantilla usa una tipografía personalizada (Google Fonts) y
+    // falla la descarga, el error es el mismo para los 300 — se corta aquí
+    // con un mensaje claro en vez de un 500 genérico.
+    console.error("[diplomas/zip]", err);
+    const mensaje = err instanceof Error ? err.message : "No se pudieron generar los diplomas.";
+    return new Response(mensaje, { status: 500 });
   }
 
   if (!alguno) {
