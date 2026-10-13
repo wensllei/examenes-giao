@@ -186,7 +186,6 @@ export function PlantillaPicker({
   const [cargandoParticipantes, setCargandoParticipantes] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [actualizandoPreview, setActualizandoPreview] = useState(false);
-  const [tab, setTab] = useState<"cajas" | "preview">("cajas");
 
   useEffect(() => {
     // idCursoPreview solo es null cuando ningún curso usa esta plantilla
@@ -614,34 +613,10 @@ export function PlantillaPicker({
   const activaEsTextoLibre = !esCampoFijo(campoActivo);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-4">
-      <div className="flex items-center gap-1 self-center rounded-lg border border-slate-200 bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => setTab("cajas")}
-          className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-            tab === "cajas" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
-          }`}
-        >
-          Cajas
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setTab("preview");
-            setMenu(null);
-          }}
-          className={`rounded-md px-4 py-1.5 text-sm font-medium transition ${
-            tab === "preview" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
-          }`}
-        >
-          Vista previa
-        </button>
-      </div>
-
-      {tab === "cajas" && (
-      <div className="flex w-full flex-col items-center gap-4">
-      <div className="flex flex-wrap items-center justify-center gap-2 self-stretch">
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start gap-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="fuente-picker" className="text-sm font-medium text-slate-700">
           Tipografía:
         </label>
@@ -678,14 +653,14 @@ export function PlantillaPicker({
         )}
       </div>
       {fuente === "custom" && (
-        <p className="-mt-2 text-center text-xs text-slate-400">
+        <p className="-mt-2 text-xs text-slate-400">
           Se descarga de Google Fonts al generar cada diploma (una sola vez por
           lote, no por diploma). Escribe el nombre tal cual aparece en Google
           Fonts, respetando mayúsculas y espacios.
         </p>
       )}
 
-      <div className="flex flex-wrap items-center justify-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm font-medium text-slate-700">Editando caja:</p>
         {CAMPOS.map((campo) => (
           <button
@@ -767,7 +742,7 @@ export function PlantillaPicker({
       </div>
 
       {activaEsTextoLibre && (
-        <label className="flex w-full max-w-xl flex-col gap-1 self-center">
+        <label className="flex w-full max-w-xl flex-col gap-1">
           <span className="text-sm font-medium text-slate-700">Texto de esta caja</span>
           <input
             type="text"
@@ -780,7 +755,7 @@ export function PlantillaPicker({
       )}
 
       {campoActivo !== "qr" && cajaActivaActual && (
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-slate-700">Alineación del texto:</p>
           {(Object.keys(ALINEACION_LABEL) as Alineacion[]).map((a) => {
             const actual = (cajaActivaActual.alineacion ?? "centro") === a;
@@ -816,7 +791,7 @@ export function PlantillaPicker({
         </div>
       )}
       {campoActivo !== "qr" && cajaActivaActual && (
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-slate-700">Texto:</p>
           {(Object.keys(MAYUSCULAS_LABEL) as Mayusculas[]).map((m) => {
             const actual = (cajaActivaActual.mayusculas ?? "normal") === m;
@@ -840,7 +815,7 @@ export function PlantillaPicker({
           </span>
         </div>
       )}
-      <p className="max-w-2xl text-center text-xs text-slate-400">
+      <p className="text-xs text-slate-400">
         Haz clic y arrastra sobre un área vacía para dibujar una caja nueva
         para el campo activo. Haz clic sobre una caja ya dibujada para
         seleccionarla — luego arrástrala para moverla, o sus esquinas para
@@ -849,7 +824,7 @@ export function PlantillaPicker({
       </p>
 
       {!cargando && !errorCarga && (
-        <div className="flex items-center gap-2 self-center">
+        <div className="flex items-center gap-2 self-start">
           <button
             type="button"
             onClick={alejar}
@@ -881,7 +856,7 @@ export function PlantillaPicker({
         </div>
       )}
 
-      <div className="max-h-[75vh] max-w-full self-center overflow-auto rounded-lg border border-slate-300 bg-slate-100">
+      <div className="max-h-[75vh] max-w-full self-start overflow-auto rounded-lg border border-slate-300 bg-slate-100">
        <div className="relative inline-block">
         {cargando && (
           <div className="flex h-96 w-[600px] items-center justify-center text-sm text-slate-400">
@@ -1024,21 +999,19 @@ export function PlantillaPicker({
        </div>
       </div>
       </div>
-      )}
 
-      {tab === "preview" && (
-      <div className="flex w-full flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-        <p className="text-center text-sm font-semibold text-slate-800">
+      <div className="sticky top-4 w-[420px] flex-shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <p className="text-sm font-semibold text-slate-800">
           Vista previa con un participante real
         </p>
         {cursosDisponibles.length === 0 ? (
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-xs text-slate-500">
             Ningún curso usa todavía esta plantilla — asígnala a un curso con
             participantes ya cargados para poder previsualizar con datos reales.
           </p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {cursosDisponibles.length > 1 && (
                 <select
                   value={idCursoPreview ?? ""}
@@ -1087,7 +1060,7 @@ export function PlantillaPicker({
                 </a>
               )}
             </div>
-            <p className="text-center text-xs text-slate-400">
+            <p className="text-xs text-slate-400">
               Guarda las cajas actuales y arma el PDF real de la persona
               elegida (sin crear ningún diploma todavía) — así puedes
               ajustar posiciones y volver a revisar cuantas veces quieras.
@@ -1106,7 +1079,7 @@ export function PlantillaPicker({
           </>
         )}
       </div>
-      )}
+      </div>
 
       {menu && (
         <div
@@ -1162,7 +1135,7 @@ export function PlantillaPicker({
         </div>
       )}
 
-      <div className="flex items-center justify-center gap-3">
+      <div className="flex items-center gap-3">
         <button
           type="button"
           disabled={guardando}
