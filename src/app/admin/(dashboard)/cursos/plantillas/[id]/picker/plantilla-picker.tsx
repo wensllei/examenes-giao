@@ -614,8 +614,6 @@ export function PlantillaPicker({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-start gap-6">
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="fuente-picker" className="text-sm font-medium text-slate-700">
           Tipografía:
@@ -822,6 +820,9 @@ export function PlantillaPicker({
         redimensionarla. Con una caja seleccionada, Suprimir/Retroceso la
         elimina; clic derecho abre copiar/cortar/pegar/eliminar.
       </p>
+
+      <div className="flex items-start gap-6">
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
 
       {!cargando && !errorCarga && (
         <div className="flex items-center gap-2 self-start">
