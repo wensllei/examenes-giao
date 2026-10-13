@@ -38,14 +38,16 @@ export default async function PickerPlantillaPage({
         ← Volver a plantillas
       </Link>
 
-      <h1 className="mb-1 text-xl font-semibold text-slate-900">
-        Ubicar cajas — {plantilla.nombre}
-      </h1>
-      <p className="mb-6 text-sm text-slate-500">
-        Dibuja sobre el PDF dónde va cada dato. El nombre del participante
-        es obligatorio; título, fecha y QR son opcionales — y puedes agregar
-        cuantas cajas de texto fijo (literal) quieras, ej. una firma o un lema.
-      </p>
+      <div className="mx-auto mb-6 max-w-5xl text-center">
+        <h1 className="mb-1 text-xl font-semibold text-slate-900">
+          Ubicar cajas — {plantilla.nombre}
+        </h1>
+        <p className="text-sm text-slate-500">
+          Dibuja sobre el PDF dónde va cada dato. El nombre del participante
+          es obligatorio; título, fecha y QR son opcionales — y puedes agregar
+          cuantas cajas de texto fijo (literal) quieras, ej. una firma o un lema.
+        </p>
+      </div>
 
       <PlantillaPicker
         idPlantilla={plantilla.id_plantilla}
