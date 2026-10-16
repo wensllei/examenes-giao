@@ -5,6 +5,7 @@ import { generarQrConCodigoPng, urlValidacion } from "@/lib/qr";
 type FilaDiploma = {
   id_diploma: number;
   parent_curso: number;
+  parent_curso_part: number;
   nombre_impreso: string;
   titulo_curso_impreso: string;
   codigo_validacion: string | null;
@@ -29,6 +30,22 @@ async function generarPdfDesdeFila(
 
   if (!curso || !curso.plantillas_diploma) return null;
   const plantilla = curso.plantillas_diploma;
+
+  // Nombre del archivo = posición del participante en la lista completa del
+  // curso (orden de inserción = orden de las filas del Excel importado), no
+  // el nombre de la persona — pedido explícito: 1.pdf, 2.pdf, 3.pdf... en
+  // CUALQUIER descarga (individual, ZIP, o el botón del correo), no solo en
+  // el ZIP masivo.
+  const { data: ordenCurso } = await supabase
+    .from("curso_participantes")
+    .select("id_participante")
+    .eq("parent_curso", diploma.parent_curso)
+    .order("id_participante", { ascending: true });
+  const posicion = (ordenCurso ?? []).findIndex((p) => p.id_participante === diploma.parent_curso_part);
+  const nombreArchivo =
+    posicion >= 0
+      ? `${posicion + 1}.pdf`
+      : `diploma-${diploma.nombre_impreso.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.pdf`;
 
   const resp = await fetch(plantilla.pdf_url);
   if (!resp.ok) return null;
@@ -55,10 +72,6 @@ async function generarPdfDesdeFila(
     }),
     qrPngBuffer,
   });
-
-  const nombreArchivo = `diploma-${diploma.nombre_impreso
-    .replace(/[^a-z0-9]+/gi, "-")
-    .toLowerCase()}.pdf`;
 
   return { pdf, nombreArchivo };
 }

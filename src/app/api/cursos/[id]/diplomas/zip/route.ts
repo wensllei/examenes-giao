@@ -7,18 +7,12 @@ import { generarPdfDeDiploma } from "@/lib/diplomas/obtener-diploma-pdf";
  * seleccionados en la tabla del curso). Los que no tengan diploma emitido
  * se omiten en silencio (el admin ya ve en la tabla cuáles faltan).
  *
- * Cada PDF se nombra "N.pdf" según la posición del participante en la lista
- * completa del curso (orden de inserción = orden de las filas del Excel
- * importado, ver curso_participantes.id_participante) — no según el orden
- * en que se seleccionaron para ESTA descarga, así el número 3.pdf siempre
- * es la misma persona sin importar qué subconjunto se exporte cada vez. */
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
+ * Cada PDF se nombra "N.pdf" (lo calcula generarPdfDeDiploma, según la
+ * posición del participante en la lista completa del curso) — no según el
+ * orden en que se seleccionaron para ESTA descarga, así el número 3.pdf
+ * siempre es la misma persona sin importar qué subconjunto se exporte. */
+export async function GET(request: Request) {
   await requireAdmin();
-  const { id } = await params;
-  const idCurso = Number(id);
 
   const idsParam = new URL(request.url).searchParams.get("ids");
   const ids = (idsParam ?? "")
@@ -31,16 +25,6 @@ export async function GET(
   }
 
   const supabase = createAdminClient();
-
-  const { data: ordenCurso } = await supabase
-    .from("curso_participantes")
-    .select("id_participante")
-    .eq("parent_curso", idCurso)
-    .order("id_participante", { ascending: true });
-
-  const posicionPorId = new Map<number, number>();
-  (ordenCurso ?? []).forEach((p, i) => posicionPorId.set(p.id_participante, i + 1));
-
   const zip = new JSZip();
   const nombresUsados = new Set<string>();
   let alguno = false;
@@ -51,8 +35,7 @@ export async function GET(
       if (!resultado) continue;
       alguno = true;
 
-      const numero = posicionPorId.get(idParticipante);
-      let nombre = numero ? `${numero}.pdf` : resultado.nombreArchivo;
+      let nombre = resultado.nombreArchivo;
       if (nombresUsados.has(nombre)) {
         nombre = `${nombre.replace(/\.pdf$/, "")}-${idParticipante}.pdf`;
       }
