@@ -18,7 +18,7 @@ export async function enviarDiplomaEmail(params: {
   await transporter.sendMail({
     from: `"${fromName}" <${fromAddress}>`,
     to: params.to,
-    subject: `Tu diploma — ${params.tituloCurso}`,
+    subject: `Su diploma ya está disponible — ${params.tituloCurso}`,
     html: diplomaHtml({
       nombre: params.nombre,
       tituloCurso: params.tituloCurso,

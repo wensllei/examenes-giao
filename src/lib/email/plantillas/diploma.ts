@@ -21,10 +21,16 @@ export function diplomaHtml(params: {
             </tr>
             <tr>
               <td style="padding:32px;">
-                <p style="margin:0 0 16px;font-size:15px;color:#0f172a;">Hola ${nombre},</p>
-                <p style="margin:0 0 24px;font-size:15px;color:#334155;line-height:1.5;">
-                  Tu diploma de <strong>${tituloCurso}</strong> ya está listo. Puedes
-                  descargarlo con el botón de abajo.
+                <p style="margin:0 0 16px;font-size:15px;color:#0f172a;">Estimado(a) ${nombre},</p>
+                <p style="margin:0 0 16px;font-size:15px;color:#334155;line-height:1.6;">
+                  Nos complace informarle que su diploma por su participación en
+                  el curso <strong>${tituloCurso}</strong> ya se encuentra
+                  disponible para su descarga.
+                </p>
+                <p style="margin:0 0 24px;font-size:15px;color:#334155;line-height:1.6;">
+                  Le agradecemos el interés y el compromiso mostrados a lo largo
+                  del curso, y esperamos que los conocimientos adquiridos le
+                  sean de utilidad en su desarrollo profesional.
                 </p>
 
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto 24px;">
@@ -37,8 +43,16 @@ export function diplomaHtml(params: {
                   </tr>
                 </table>
 
+                <p style="margin:0 0 20px;font-size:15px;color:#334155;line-height:1.6;">
+                  Quedamos a sus órdenes para cualquier duda o comentario.
+                </p>
+                <p style="margin:0 0 24px;font-size:15px;color:#334155;line-height:1.6;">
+                  Atentamente,<br />
+                  Equipo de Top Compliance
+                </p>
+
                 <p style="margin:0;font-size:13px;color:#94a3b8;line-height:1.5;">
-                  Si el botón no funciona, copia y pega este enlace en tu navegador:<br />
+                  Si el botón no funciona, copie y pegue este enlace en su navegador:<br />
                   <span style="color:#64748b;">${descargaUrl}</span>
                 </p>
               </td>
