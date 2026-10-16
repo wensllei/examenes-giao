@@ -46,14 +46,9 @@ export function diplomaHtml(params: {
                 <p style="margin:0 0 20px;font-size:15px;color:#334155;line-height:1.6;">
                   Quedamos a sus órdenes para cualquier duda o comentario.
                 </p>
-                <p style="margin:0 0 24px;font-size:15px;color:#334155;line-height:1.6;">
+                <p style="margin:0;font-size:15px;color:#334155;line-height:1.6;">
                   Atentamente,<br />
                   Equipo de Top Compliance
-                </p>
-
-                <p style="margin:0;font-size:13px;color:#94a3b8;line-height:1.5;">
-                  Si el botón no funciona, copie y pegue este enlace en su navegador:<br />
-                  <span style="color:#64748b;">${descargaUrl}</span>
                 </p>
               </td>
             </tr>
