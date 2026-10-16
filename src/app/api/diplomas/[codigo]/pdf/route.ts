@@ -10,6 +10,10 @@ import { generarPdfDeDiplomaPorCodigo } from "@/lib/diplomas/obtener-diploma-pdf
  *
  * Siempre con disposición "attachment": al hacer clic en el botón del
  * correo, el navegador descarga el PDF directo en vez de abrir una página.
+ *
+ * `nombrarPorPosicion: false` a propósito: esta es la descarga que recibe
+ * el propio participante, y le sirve más ver "diploma-juan-perez.pdf" que
+ * un "3.pdf" sin contexto (esa numeración es para uso interno del admin).
  */
 export async function GET(
   _request: Request,
@@ -20,7 +24,7 @@ export async function GET(
   const supabase = createAdminClient();
   let resultado;
   try {
-    resultado = await generarPdfDeDiplomaPorCodigo(supabase, codigo);
+    resultado = await generarPdfDeDiplomaPorCodigo(supabase, codigo, { nombrarPorPosicion: false });
   } catch (err) {
     console.error("[diplomas/pdf público]", err);
     const mensaje = err instanceof Error ? err.message : "No se pudo generar el PDF.";

@@ -20,7 +20,8 @@ type FilaDiploma = {
  */
 async function generarPdfDesdeFila(
   supabase: ReturnType<typeof createAdminClient>,
-  diploma: FilaDiploma
+  diploma: FilaDiploma,
+  opciones: { nombrarPorPosicion: boolean } = { nombrarPorPosicion: true }
 ): Promise<{ pdf: Uint8Array; nombreArchivo: string } | null> {
   const { data: curso } = await supabase
     .from("cursos")
@@ -31,21 +32,25 @@ async function generarPdfDesdeFila(
   if (!curso || !curso.plantillas_diploma) return null;
   const plantilla = curso.plantillas_diploma;
 
+  const nombrePorPersona = `diploma-${diploma.nombre_impreso
+    .replace(/[^a-z0-9]+/gi, "-")
+    .toLowerCase()}.pdf`;
+
   // Nombre del archivo = posición del participante en la lista completa del
-  // curso (orden de inserción = orden de las filas del Excel importado), no
-  // el nombre de la persona — pedido explícito: 1.pdf, 2.pdf, 3.pdf... en
-  // CUALQUIER descarga (individual, ZIP, o el botón del correo), no solo en
-  // el ZIP masivo.
-  const { data: ordenCurso } = await supabase
-    .from("curso_participantes")
-    .select("id_participante")
-    .eq("parent_curso", diploma.parent_curso)
-    .order("id_participante", { ascending: true });
-  const posicion = (ordenCurso ?? []).findIndex((p) => p.id_participante === diploma.parent_curso_part);
-  const nombreArchivo =
-    posicion >= 0
-      ? `${posicion + 1}.pdf`
-      : `diploma-${diploma.nombre_impreso.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.pdf`;
+  // curso (orden de inserción = orden de las filas del Excel importado) —
+  // para la descarga individual del admin y el ZIP masivo. El correo al
+  // participante, en cambio, sigue usando su nombre (más claro para la
+  // persona que lo recibe que un "3.pdf" sin contexto).
+  let nombreArchivo = nombrePorPersona;
+  if (opciones.nombrarPorPosicion) {
+    const { data: ordenCurso } = await supabase
+      .from("curso_participantes")
+      .select("id_participante")
+      .eq("parent_curso", diploma.parent_curso)
+      .order("id_participante", { ascending: true });
+    const posicion = (ordenCurso ?? []).findIndex((p) => p.id_participante === diploma.parent_curso_part);
+    if (posicion >= 0) nombreArchivo = `${posicion + 1}.pdf`;
+  }
 
   const resp = await fetch(plantilla.pdf_url);
   if (!resp.ok) return null;
@@ -93,10 +98,12 @@ export async function generarPdfDeDiploma(
 }
 
 /** Para la descarga/vista individual — por `codigo_diploma` (UUID), no por
- * el id secuencial del participante. */
+ * el id secuencial del participante. `nombrarPorPosicion` en false lo usa
+ * la descarga pública del correo (quiere el nombre de la persona, no "N.pdf"). */
 export async function generarPdfDeDiplomaPorCodigo(
   supabase: ReturnType<typeof createAdminClient>,
-  codigoDiploma: string
+  codigoDiploma: string,
+  opciones: { nombrarPorPosicion: boolean } = { nombrarPorPosicion: true }
 ): Promise<{ pdf: Uint8Array; nombreArchivo: string } | null> {
   const { data: diploma } = await supabase
     .from("diplomas")
@@ -105,7 +112,7 @@ export async function generarPdfDeDiplomaPorCodigo(
     .maybeSingle();
 
   if (!diploma) return null;
-  return generarPdfDesdeFila(supabase, diploma);
+  return generarPdfDesdeFila(supabase, diploma, opciones);
 }
 
 const CODIGO_PREVIA_EJEMPLO = "00000000-0000-4000-8000-000000000000";
