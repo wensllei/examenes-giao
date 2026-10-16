@@ -10,6 +10,7 @@ import {
   generarDiplomasMasivo,
   eliminarDiploma,
   eliminarDiplomasMasivo,
+  enviarDiplomasPorCorreo,
 } from "./actions";
 
 export type FilaParticipanteCurso = {
@@ -35,6 +36,8 @@ export function CursoParticipantesTable({
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
   const [generando, setGenerando] = useState(false);
   const [eliminandoMasivo, setEliminandoMasivo] = useState(false);
+  const [enviandoMasivo, setEnviandoMasivo] = useState(false);
+  const [enviandoId, setEnviandoId] = useState<number | null>(null);
   const { showToast } = useToast();
   const { confirmar } = useConfirmDialog();
 
@@ -93,6 +96,40 @@ export function CursoParticipantesTable({
     showToast(r.success ? "success" : "error", r.message ?? "");
   }
 
+  async function enviarSeleccionadosPorCorreo() {
+    if (seleccionados.size === 0) {
+      showToast("error", "Selecciona al menos un participante.");
+      return;
+    }
+    const ok = await confirmar(
+      `¿Enviar por correo el diploma a ${seleccionados.size} participante(s) seleccionado(s)? Los que no tengan diploma generado se omiten.`
+    );
+    if (!ok) return;
+    setEnviandoMasivo(true);
+    const r = await enviarDiplomasPorCorreo(
+      idCurso,
+      Array.from(seleccionados),
+      { success: true, message: null },
+      new FormData()
+    );
+    setEnviandoMasivo(false);
+    showToast(r.success ? "success" : "error", r.message ?? "");
+  }
+
+  async function enviarUnoPorCorreo(idParticipante: number, nombre: string) {
+    const ok = await confirmar(`¿Enviar el diploma de "${nombre}" por correo?`);
+    if (!ok) return;
+    setEnviandoId(idParticipante);
+    const r = await enviarDiplomasPorCorreo(
+      idCurso,
+      [idParticipante],
+      { success: true, message: null },
+      new FormData()
+    );
+    setEnviandoId(null);
+    showToast(r.success ? "success" : "error", r.message ?? "");
+  }
+
   const urlZip = `/api/cursos/${idCurso}/diplomas/zip?ids=${Array.from(seleccionados).join(",")}`;
 
   return (
@@ -136,6 +173,14 @@ export function CursoParticipantesTable({
             >
               Descargar PDFs (ZIP)
             </a>
+            <button
+              type="button"
+              disabled={enviandoMasivo}
+              onClick={enviarSeleccionadosPorCorreo}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {enviandoMasivo ? "Enviando…" : "Enviar por correo"}
+            </button>
             <button
               type="button"
               disabled={eliminandoMasivo}
@@ -202,6 +247,14 @@ export function CursoParticipantesTable({
                         >
                           Descargar PDF
                         </a>
+                        <button
+                          type="button"
+                          disabled={enviandoId === p.id_participante}
+                          onClick={() => enviarUnoPorCorreo(p.id_participante, p.nombre)}
+                          className="text-xs font-medium text-slate-600 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          {enviandoId === p.id_participante ? "Enviando…" : "Enviar por correo"}
+                        </button>
                         <AccionBoton
                           action={eliminarDiploma.bind(null, idCurso, p.id_participante)}
                           label="Eliminar diploma"

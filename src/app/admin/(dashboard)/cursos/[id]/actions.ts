@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { ActionState, FormActionState } from "@/lib/action-state";
 import { calcularFirmaDiploma } from "@/lib/exam/firma-diploma";
 import type { Tables } from "@/lib/supabase/database.types";
+import { enviarDiplomaEmail } from "@/lib/email/enviar-diploma";
 
 export type ParticipanteCursoFormState = FormActionState;
 
@@ -242,4 +243,66 @@ export async function eliminarDiplomasMasivo(
     return { success: false, message: "No se pudieron eliminar los diplomas." };
   }
   return { success: true, message: `${count ?? 0} diploma(s) eliminado(s).` };
+}
+
+/** Envía por correo (desde no-reply@topcompliance.org) el diploma ya
+ * generado de cada participante seleccionado — los que todavía no tengan
+ * diploma emitido se omiten y se reportan en el mensaje final. */
+export async function enviarDiplomasPorCorreo(
+  idCurso: number,
+  idsParticipantes: number[],
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
+  await requireAdmin();
+
+  if (idsParticipantes.length === 0) {
+    return { success: false, message: "No seleccionaste ningún participante." };
+  }
+
+  const supabase = createAdminClient();
+  const { data: curso } = await supabase
+    .from("cursos")
+    .select("titulo")
+    .eq("id_curso", idCurso)
+    .single();
+
+  if (!curso) return { success: false, message: "Curso no encontrado." };
+
+  const { data: participantes } = await supabase
+    .from("curso_participantes")
+    .select("id_participante, nombre, email, diplomas(codigo_diploma)")
+    .in("id_participante", idsParticipantes)
+    .eq("parent_curso", idCurso);
+
+  if (!participantes || participantes.length === 0) {
+    return { success: false, message: "No se encontraron participantes." };
+  }
+
+  let enviados = 0;
+  let sinDiploma = 0;
+  for (const p of participantes) {
+    if (!p.diplomas) {
+      sinDiploma++;
+      continue;
+    }
+    try {
+      await enviarDiplomaEmail({
+        to: p.email,
+        nombre: p.nombre,
+        tituloCurso: curso.titulo,
+        codigoDiploma: p.diplomas.codigo_diploma,
+      });
+      enviados++;
+    } catch (err) {
+      console.error("[enviarDiplomasPorCorreo]", p.id_participante, err);
+    }
+  }
+
+  const fallidos = participantes.length - sinDiploma - enviados;
+  let message = `${enviados} correo(s) enviado(s).`;
+  if (sinDiploma > 0) message += ` ${sinDiploma} sin diploma generado (se omitieron).`;
+  if (fallidos > 0) message += ` ${fallidos} fallaron al enviar.`;
+
+  return { success: fallidos === 0, message };
 }
