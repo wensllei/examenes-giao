@@ -90,6 +90,36 @@ export async function eliminarParticipanteCurso(
   return { success: true, message: "Participante eliminado (y su diploma, si tenía)." };
 }
 
+/** Elimina de un jalón a todos los participantes seleccionados (y sus
+ * diplomas, por el ON DELETE CASCADE de la tabla diplomas). */
+export async function eliminarParticipantesMasivo(
+  idCurso: number,
+  idsParticipantes: number[],
+  _prevState: ActionState,
+  _formData: FormData
+): Promise<ActionState> {
+  await requireAdmin();
+
+  if (idsParticipantes.length === 0) {
+    return { success: false, message: "No seleccionaste ningún participante." };
+  }
+
+  const supabase = createAdminClient();
+  const { error, count } = await supabase
+    .from("curso_participantes")
+    .delete({ count: "exact" })
+    .in("id_participante", idsParticipantes)
+    .eq("parent_curso", idCurso);
+
+  revalidatePath(`/admin/cursos/${idCurso}`);
+
+  if (error) {
+    console.error("[eliminarParticipantesMasivo]", error);
+    return { success: false, message: "No se pudieron eliminar los participantes." };
+  }
+  return { success: true, message: `${count ?? 0} participante(s) eliminado(s) (y sus diplomas, si tenían).` };
+}
+
 /**
  * Emite (o re-emite) el diploma de un participante — upsert por
  * `parent_curso_part`. El código de validación, si el curso está

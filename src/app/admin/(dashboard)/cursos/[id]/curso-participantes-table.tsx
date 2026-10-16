@@ -7,6 +7,7 @@ import { useToast } from "@/components/toast/toast-context";
 import { useConfirmDialog } from "@/components/confirm-dialog/confirm-dialog-context";
 import {
   eliminarParticipanteCurso,
+  eliminarParticipantesMasivo,
   generarDiplomasMasivo,
   eliminarDiploma,
   eliminarDiplomasMasivo,
@@ -36,6 +37,7 @@ export function CursoParticipantesTable({
   const [seleccionados, setSeleccionados] = useState<Set<number>>(new Set());
   const [generando, setGenerando] = useState(false);
   const [eliminandoMasivo, setEliminandoMasivo] = useState(false);
+  const [eliminandoParticipantesMasivo, setEliminandoParticipantesMasivo] = useState(false);
   const [enviandoMasivo, setEnviandoMasivo] = useState(false);
   const [enviandoId, setEnviandoId] = useState<number | null>(null);
   const { showToast } = useToast();
@@ -93,6 +95,28 @@ export function CursoParticipantesTable({
       new FormData()
     );
     setEliminandoMasivo(false);
+    showToast(r.success ? "success" : "error", r.message ?? "");
+  }
+
+  async function eliminarParticipantesSeleccionados() {
+    if (seleccionados.size === 0) {
+      showToast("error", "Selecciona al menos un participante.");
+      return;
+    }
+    const ok = await confirmar(
+      `¿Eliminar a ${seleccionados.size} participante(s) seleccionado(s)? Si tenían diploma generado, se borra también. Esta acción no se puede deshacer.`,
+      { peligroso: true }
+    );
+    if (!ok) return;
+    setEliminandoParticipantesMasivo(true);
+    const r = await eliminarParticipantesMasivo(
+      idCurso,
+      Array.from(seleccionados),
+      { success: true, message: null },
+      new FormData()
+    );
+    setEliminandoParticipantesMasivo(false);
+    setSeleccionados(new Set());
     showToast(r.success ? "success" : "error", r.message ?? "");
   }
 
@@ -188,6 +212,16 @@ export function CursoParticipantesTable({
               className="rounded-lg border border-red-300 px-3 py-2 text-xs font-medium text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {eliminandoMasivo ? "Eliminando…" : "Eliminar diplomas seleccionados"}
+            </button>
+            <button
+              type="button"
+              disabled={eliminandoParticipantesMasivo}
+              onClick={eliminarParticipantesSeleccionados}
+              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {eliminandoParticipantesMasivo
+                ? "Eliminando…"
+                : `Eliminar participantes (${seleccionados.size})`}
             </button>
           </>
         )}
