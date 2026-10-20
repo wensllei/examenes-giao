@@ -178,7 +178,6 @@ export function PlantillaPicker({
   cajasIniciales,
   cajasTextoIniciales,
   fuenteInicial,
-  fuenteCustomNombreInicial,
   fuenteCustomUrlInicial,
   cursosDisponibles,
 }: {
@@ -189,7 +188,6 @@ export function PlantillaPicker({
   cajasIniciales: Cajas;
   cajasTextoIniciales: CajaTexto[];
   fuenteInicial: FuenteId;
-  fuenteCustomNombreInicial: string | null;
   fuenteCustomUrlInicial: string | null;
   cursosDisponibles: { id_curso: number; titulo: string }[];
 }) {
@@ -206,8 +204,11 @@ export function PlantillaPicker({
   const [cajas, setCajas] = useState<Cajas>(cajasIniciales);
   const [cajasTexto, setCajasTexto] = useState<CajaTexto[]>(cajasTextoIniciales);
   const [fuente, setFuente] = useState<FuenteId>(fuenteInicial);
-  const [fuenteCustomNombre, setFuenteCustomNombre] = useState(fuenteCustomNombreInicial ?? "");
   const [fuenteCustomUrl, setFuenteCustomUrl] = useState(fuenteCustomUrlInicial ?? "");
+  const [estadoFuenteUrl, setEstadoFuenteUrl] = useState<
+    "inactivo" | "cargando" | "ok" | "error"
+  >("inactivo");
+  const [errorFuenteUrl, setErrorFuenteUrl] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [clipboard, setClipboard] = useState<Clipboard | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; campo: string } | null>(null);
@@ -234,6 +235,47 @@ export function PlantillaPicker({
   // re-renderizar a otra escala (zoom) sin volver a descargar el PDF.
   const paginaPdfRef = useRef<import("pdfjs-dist").PDFPageProxy | null>(null);
   const escalaBaseRef = useRef(1);
+
+  // Valida en vivo la URL de fuente pegada (check verde/rojo), con debounce
+  // para no pegarle al servidor en cada tecla — se cancela si el admin sigue
+  // escribiendo o si cambia de tipografía antes de que responda.
+  useEffect(() => {
+    if (fuente !== "custom" || !fuenteCustomUrl.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza el indicador con el valor del input; no hay forma de evitarlo sin romper el debounce/cancelación de abajo
+      setEstadoFuenteUrl("inactivo");
+      setErrorFuenteUrl(null);
+      return;
+    }
+    setEstadoFuenteUrl("cargando");
+    setErrorFuenteUrl(null);
+    const controlador = new AbortController();
+    const temporizador = setTimeout(async () => {
+      try {
+        const resp = await fetch("/api/cursos/plantillas/validar-fuente", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: fuenteCustomUrl.trim() }),
+          signal: controlador.signal,
+        });
+        const data = await resp.json();
+        if (data.ok) {
+          setEstadoFuenteUrl("ok");
+        } else {
+          setEstadoFuenteUrl("error");
+          setErrorFuenteUrl(data.error ?? "No se pudo cargar la fuente.");
+        }
+      } catch (err) {
+        if (controlador.signal.aborted) return;
+        console.error("[validar fuente]", err);
+        setEstadoFuenteUrl("error");
+        setErrorFuenteUrl("No se pudo validar la fuente.");
+      }
+    }, 600);
+    return () => {
+      clearTimeout(temporizador);
+      controlador.abort();
+    };
+  }, [fuente, fuenteCustomUrl]);
 
   // -- Vista previa con un participante real, sin salir del picker --
   const [idCursoPreview, setIdCursoPreview] = useState<number | null>(
@@ -646,8 +688,8 @@ export function PlantillaPicker({
    * real), porque ambas necesitan que lo que se ve en pantalla ya esté
    * persistido antes de pedirle al servidor que arme el PDF. */
   async function guardarSilencioso(): Promise<boolean> {
-    if (fuente === "custom" && !fuenteCustomNombre.trim() && !fuenteCustomUrl.trim()) {
-      showToast("error", "Escribe el nombre de la familia de Google Fonts o pega la URL de un .ttf.");
+    if (fuente === "custom" && !fuenteCustomUrl.trim()) {
+      showToast("error", "Pega la URL de la fuente.");
       return false;
     }
     const r = await guardarCajasPlantilla(idPlantilla, {
@@ -657,7 +699,7 @@ export function PlantillaPicker({
       caja_qr: cajas.qr,
       cajas_texto: cajasTexto,
       fuente,
-      fuente_custom_nombre: fuente === "custom" ? fuenteCustomNombre.trim() || null : null,
+      fuente_custom_nombre: null,
       fuente_custom_url: fuente === "custom" ? fuenteCustomUrl.trim() || null : null,
     });
     if (!r.ok) {
@@ -710,52 +752,60 @@ export function PlantillaPicker({
           ))}
         </select>
         {fuente === "custom" && (
-          <>
-            <input
-              type="text"
-              value={fuenteCustomNombre}
-              onChange={(e) => setFuenteCustomNombre(e.target.value)}
-              placeholder="Nombre exacto en Google Fonts, ej. Playfair Display"
-              className="w-72 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-            />
-            <a
-              href="https://fonts.google.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs font-medium text-[#0d1b42] hover:underline"
-            >
-              Buscar en fonts.google.com ↗
-            </a>
-          </>
+          <a
+            href="https://fonts.google.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs font-medium text-[#0d1b42] hover:underline"
+          >
+            Buscar en fonts.google.com ↗
+          </a>
         )}
       </div>
       {fuente === "custom" && (
         <>
-          <p className="-mt-2 text-xs text-slate-400">
-            Se descarga de Google Fonts al generar cada diploma (una sola vez por
-            lote, no por diploma). Escribe el nombre tal cual aparece en Google
-            Fonts, respetando mayúsculas y espacios.
-          </p>
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="fuente-url" className="text-sm font-medium text-slate-700">
-              O pega una URL:
+              URL de la fuente:
             </label>
-            <input
-              id="fuente-url"
-              type="text"
-              value={fuenteCustomUrl}
-              onChange={(e) => setFuenteCustomUrl(e.target.value)}
-              placeholder="Un .ttf directo, o el link de Google Fonts (fonts.googleapis.com/css2?family=...)"
-              className="w-[420px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-            />
+            <div className="relative">
+              <input
+                id="fuente-url"
+                type="text"
+                value={fuenteCustomUrl}
+                onChange={(e) => setFuenteCustomUrl(e.target.value)}
+                placeholder="Un .ttf directo, o el link de Google Fonts (fonts.googleapis.com/css2?family=...)"
+                className="w-[420px] rounded-lg border border-slate-300 py-1.5 pl-3 pr-9 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+              />
+              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+                {estadoFuenteUrl === "cargando" && (
+                  <span
+                    title="Comprobando..."
+                    className="block h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-[#0d1b42]"
+                  />
+                )}
+                {estadoFuenteUrl === "ok" && (
+                  <span title="Fuente cargada correctamente" className="text-base font-bold text-emerald-600">
+                    ✓
+                  </span>
+                )}
+                {estadoFuenteUrl === "error" && (
+                  <span title={errorFuenteUrl ?? "No se pudo cargar"} className="text-base font-bold text-red-600">
+                    ✗
+                  </span>
+                )}
+              </span>
+            </div>
           </div>
+          {estadoFuenteUrl === "error" && errorFuenteUrl && (
+            <p className="-mt-2 max-w-xl text-xs text-red-600">{errorFuenteUrl}</p>
+          )}
           <div className="-mt-2 max-w-xl text-xs text-slate-400">
             <p>
-              Si está llena, tiene prioridad sobre el nombre de arriba. Acepta
-              dos cosas: (1) la URL de un archivo <code>.ttf</code> directo, o
-              (2) el link que Google Fonts te da al elegir una tipografía ahí
-              (botón &quot;Get font&quot; → &quot;Get embed code&quot;,
-              algo como{" "}
+              Acepta dos cosas: (1) la URL de un archivo <code>.ttf</code>{" "}
+              directo, o (2) el link que Google Fonts te da al elegir una
+              tipografía ahí (botón &quot;Get font&quot; → &quot;Get embed
+              code&quot;), algo como{" "}
               <code className="break-all">
                 https://fonts.googleapis.com/css2?family=Jost
               </code>
@@ -763,13 +813,7 @@ export function PlantillaPicker({
               link trae varias familias juntas (ej.{" "}
               <code>family=Jost...&amp;family=Roboto...</code>), solo se usa
               la primera — mejor pega el link de una sola familia a la vez.
-            </p>
-            <p className="mt-1">
-              <strong>Importante para &quot;Jost&quot; en particular</strong>:
-              confirmamos que el archivo que sirve Google Fonts para esa
-              familia no se puede incrustar (ni por nombre, ni por este link),
-              sin importar cómo se pida — para Jost específicamente necesitas
-              un <code>.ttf</code> de otro sitio (no de Google Fonts).
+              Se descarga una sola vez por lote de diplomas, no por diploma.
             </p>
           </div>
         </>

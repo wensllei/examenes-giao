@@ -152,8 +152,8 @@ export async function guardarCajasPlantilla(
 ): Promise<{ ok: boolean; error?: string }> {
   await requireAdmin();
 
-  if (cajas.fuente === "custom" && !cajas.fuente_custom_nombre?.trim() && !cajas.fuente_custom_url?.trim()) {
-    return { ok: false, error: "Escribe el nombre de la familia de Google Fonts o pega la URL de un .ttf." };
+  if (cajas.fuente === "custom" && !cajas.fuente_custom_url?.trim()) {
+    return { ok: false, error: "Pega la URL de la fuente." };
   }
 
   const supabase = createAdminClient();

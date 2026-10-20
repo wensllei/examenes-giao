@@ -192,6 +192,35 @@ async function embedFuente(
 }
 
 /**
+ * Prueba en vivo (para el check verde/rojo del picker) de que una URL de
+ * fuente sirve un .ttf descargable Y que la librería puede incrustarlo Y
+ * dibujar con él — el mismo fontkit a veces solo truena al DIBUJAR (ver
+ * "Jost" en los comentarios de arriba), no al incrustar, así que no basta
+ * con probar `embedFont`.
+ */
+export async function validarFuenteUrl(
+  url: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const bytes = await cargarFuenteDesdeUrl(url);
+    const pdfDoc = await PDFDocument.create();
+    pdfDoc.registerFontkit(fontkit);
+    const font = await pdfDoc.embedFont(bytes, { subset: false });
+    font.widthOfTextAtSize("Prueba de fuente Áéíóú", 24);
+    return { ok: true };
+  } catch (err) {
+    console.error("[validarFuenteUrl]", url, err);
+    return {
+      ok: false,
+      error:
+        err instanceof Error && err.message.length < 200
+          ? err.message
+          : "El archivo .ttf no es compatible con el generador de PDFs.",
+    };
+  }
+}
+
+/**
  * Dibuja `texto` dentro de `caja`, reduciendo el tamaño de fuente si no
  * cabe a lo ancho. Verticalmente siempre centrado (`heightAtSize`/offset
  * por mitad — aproximación estándar, asume ascendente≈descendente);
