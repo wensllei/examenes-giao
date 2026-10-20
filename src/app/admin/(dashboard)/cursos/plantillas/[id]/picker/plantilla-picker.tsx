@@ -934,7 +934,7 @@ export function PlantillaPicker({
       </p>
       </div>
 
-      <div className="sticky top-4 flex w-[400px] flex-shrink-0 flex-col gap-4">
+      <div className="sticky top-4 flex max-h-[85vh] w-[400px] flex-shrink-0 flex-col gap-4 overflow-y-auto pr-1">
 
       <div className="rounded-lg border border-slate-200 bg-white p-4">
         <p className="mb-2 text-sm font-semibold text-slate-800">Tipografía</p>
@@ -1257,7 +1257,7 @@ export function PlantillaPicker({
         </div>
       )}
 
-      <div className="sticky top-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+      <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
         <p className="text-sm font-semibold text-slate-800">
           Vista previa con un participante real
         </p>
