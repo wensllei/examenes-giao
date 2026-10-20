@@ -147,12 +147,13 @@ export async function guardarCajasPlantilla(
     cajas_texto: CajaTexto[];
     fuente: FuenteId;
     fuente_custom_nombre: string | null;
+    fuente_custom_url: string | null;
   }
 ): Promise<{ ok: boolean; error?: string }> {
   await requireAdmin();
 
-  if (cajas.fuente === "custom" && !cajas.fuente_custom_nombre?.trim()) {
-    return { ok: false, error: "Escribe el nombre de la familia de Google Fonts." };
+  if (cajas.fuente === "custom" && !cajas.fuente_custom_nombre?.trim() && !cajas.fuente_custom_url?.trim()) {
+    return { ok: false, error: "Escribe el nombre de la familia de Google Fonts o pega la URL de un .ttf." };
   }
 
   const supabase = createAdminClient();

@@ -41,6 +41,7 @@ export async function GET(
       plantillaBytes,
       fuente: plantilla.fuente as FuenteId,
       fuenteCustomNombre: plantilla.fuente_custom_nombre,
+      fuenteCustomUrl: plantilla.fuente_custom_url,
       cajaNombre: plantilla.caja_nombre as unknown as CajaPdf,
       cajaTitulo: plantilla.caja_titulo as unknown as CajaPdf | null,
       cajaFecha: plantilla.caja_fecha as unknown as CajaPdf | null,

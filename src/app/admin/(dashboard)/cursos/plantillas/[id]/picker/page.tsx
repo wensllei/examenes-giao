@@ -61,6 +61,7 @@ export default async function PickerPlantillaPage({
         cajasTextoIniciales={(plantilla.cajas_texto as unknown as CajaTexto[] | null) ?? []}
         fuenteInicial={plantilla.fuente as FuenteId}
         fuenteCustomNombreInicial={plantilla.fuente_custom_nombre}
+        fuenteCustomUrlInicial={plantilla.fuente_custom_url}
         cursosDisponibles={cursos ?? []}
       />
     </div>

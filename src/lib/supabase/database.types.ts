@@ -925,6 +925,7 @@ export type Database = {
           created_at: string
           fuente: string
           fuente_custom_nombre: string | null
+          fuente_custom_url: string | null
           id_plantilla: number
           nombre: string
           pdf_url: string
@@ -940,6 +941,7 @@ export type Database = {
           created_at?: string
           fuente?: string
           fuente_custom_nombre?: string | null
+          fuente_custom_url?: string | null
           id_plantilla?: never
           nombre: string
           pdf_url: string
@@ -955,6 +957,7 @@ export type Database = {
           created_at?: string
           fuente?: string
           fuente_custom_nombre?: string | null
+          fuente_custom_url?: string | null
           id_plantilla?: never
           nombre?: string
           pdf_url?: string

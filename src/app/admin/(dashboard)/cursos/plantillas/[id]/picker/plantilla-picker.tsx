@@ -121,6 +121,7 @@ export function PlantillaPicker({
   cajasTextoIniciales,
   fuenteInicial,
   fuenteCustomNombreInicial,
+  fuenteCustomUrlInicial,
   cursosDisponibles,
 }: {
   idPlantilla: number;
@@ -131,6 +132,7 @@ export function PlantillaPicker({
   cajasTextoIniciales: CajaTexto[];
   fuenteInicial: FuenteId;
   fuenteCustomNombreInicial: string | null;
+  fuenteCustomUrlInicial: string | null;
   cursosDisponibles: { id_curso: number; titulo: string }[];
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -147,6 +149,7 @@ export function PlantillaPicker({
   const [cajasTexto, setCajasTexto] = useState<CajaTexto[]>(cajasTextoIniciales);
   const [fuente, setFuente] = useState<FuenteId>(fuenteInicial);
   const [fuenteCustomNombre, setFuenteCustomNombre] = useState(fuenteCustomNombreInicial ?? "");
+  const [fuenteCustomUrl, setFuenteCustomUrl] = useState(fuenteCustomUrlInicial ?? "");
   const [guardando, setGuardando] = useState(false);
   const [clipboard, setClipboard] = useState<Clipboard | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; campo: string } | null>(null);
@@ -521,6 +524,12 @@ export function PlantillaPicker({
     actualizarCaja(campoActivo, { ...actual, mayusculas });
   }
 
+  function alternarEstilo(estilo: "negrita" | "cursiva" | "subrayado") {
+    const actual = obtenerCaja(campoActivo);
+    if (!actual) return;
+    actualizarCaja(campoActivo, { ...actual, [estilo]: !actual[estilo] });
+  }
+
   function copiarCaja(id: string) {
     const c = obtenerCaja(id);
     if (!c) return;
@@ -561,8 +570,8 @@ export function PlantillaPicker({
    * real), porque ambas necesitan que lo que se ve en pantalla ya esté
    * persistido antes de pedirle al servidor que arme el PDF. */
   async function guardarSilencioso(): Promise<boolean> {
-    if (fuente === "custom" && !fuenteCustomNombre.trim()) {
-      showToast("error", "Escribe el nombre de la familia de Google Fonts.");
+    if (fuente === "custom" && !fuenteCustomNombre.trim() && !fuenteCustomUrl.trim()) {
+      showToast("error", "Escribe el nombre de la familia de Google Fonts o pega la URL de un .ttf.");
       return false;
     }
     const r = await guardarCajasPlantilla(idPlantilla, {
@@ -572,7 +581,8 @@ export function PlantillaPicker({
       caja_qr: cajas.qr,
       cajas_texto: cajasTexto,
       fuente,
-      fuente_custom_nombre: fuente === "custom" ? fuenteCustomNombre.trim() : null,
+      fuente_custom_nombre: fuente === "custom" ? fuenteCustomNombre.trim() || null : null,
+      fuente_custom_url: fuente === "custom" ? fuenteCustomUrl.trim() || null : null,
     });
     if (!r.ok) {
       showToast("error", r.error ?? "No se pudo guardar.");
@@ -644,11 +654,32 @@ export function PlantillaPicker({
         )}
       </div>
       {fuente === "custom" && (
-        <p className="-mt-2 text-xs text-slate-400">
-          Se descarga de Google Fonts al generar cada diploma (una sola vez por
-          lote, no por diploma). Escribe el nombre tal cual aparece en Google
-          Fonts, respetando mayúsculas y espacios.
-        </p>
+        <>
+          <p className="-mt-2 text-xs text-slate-400">
+            Se descarga de Google Fonts al generar cada diploma (una sola vez por
+            lote, no por diploma). Escribe el nombre tal cual aparece en Google
+            Fonts, respetando mayúsculas y espacios.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="fuente-url" className="text-sm font-medium text-slate-700">
+              O URL directa a un .ttf:
+            </label>
+            <input
+              id="fuente-url"
+              type="text"
+              value={fuenteCustomUrl}
+              onChange={(e) => setFuenteCustomUrl(e.target.value)}
+              placeholder="https://.../mi-fuente.ttf"
+              className="w-96 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            />
+          </div>
+          <p className="-mt-2 text-xs text-slate-400">
+            Úsala si el nombre no funciona — algunas fuentes variables de
+            Google Fonts (confirmado con &quot;Jost&quot;) generan un archivo
+            que no se puede incrustar sin importar cómo se descargue. Si
+            está llena, tiene prioridad sobre el nombre de arriba.
+          </p>
+        </>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -806,6 +837,47 @@ export function PlantillaPicker({
           </span>
         </div>
       )}
+      {campoActivo !== "qr" && cajaActivaActual && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium text-slate-700">Estilo:</p>
+          <button
+            type="button"
+            onClick={() => alternarEstilo("negrita")}
+            className={`rounded-lg border px-3 py-1 text-xs font-bold transition ${
+              cajaActivaActual.negrita
+                ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                : "border-slate-300 text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            Negrita
+          </button>
+          <button
+            type="button"
+            onClick={() => alternarEstilo("cursiva")}
+            className={`rounded-lg border px-3 py-1 text-xs italic transition ${
+              cajaActivaActual.cursiva
+                ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                : "border-slate-300 text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            Cursiva
+          </button>
+          <button
+            type="button"
+            onClick={() => alternarEstilo("subrayado")}
+            className={`rounded-lg border px-3 py-1 text-xs underline transition ${
+              cajaActivaActual.subrayado
+                ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                : "border-slate-300 text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            Subrayado
+          </button>
+          <span className="text-xs text-slate-400">
+            Se pueden combinar entre sí y con lo de arriba.
+          </span>
+        </div>
+      )}
       <p className="text-xs text-slate-400">
         Haz clic y arrastra sobre un área vacía para dibujar una caja nueva
         para el campo activo. Haz clic sobre una caja ya dibujada para
@@ -880,7 +952,7 @@ export function PlantillaPicker({
               // Aproxima el tamaño de letra que usaría el PDF (mismo cálculo
               // que el autoajuste del servidor si no hay tamaño fijado),
               // convertido de puntos PDF a px del canvas con la escala.
-              const cajaParaEstilo = caja ?? { alineacion: undefined, tamanoFuente: undefined };
+              const cajaParaEstilo: Partial<CajaPdf> = caja ?? {};
               const tamanoPt = cajaParaEstilo.tamanoFuente ?? Math.min(px.alto * 0.7, 36);
               const tamanoPx = Math.max(8, tamanoPt * escala);
               const justify =
@@ -927,7 +999,18 @@ export function PlantillaPicker({
                       QR
                     </span>
                   ) : (
-                    <span style={{ fontSize: tamanoPx, color, lineHeight: 1 }}>{textoMostrado}</span>
+                    <span
+                      style={{
+                        fontSize: tamanoPx,
+                        color,
+                        lineHeight: 1,
+                        fontWeight: cajaParaEstilo.negrita ? 700 : 400,
+                        fontStyle: cajaParaEstilo.cursiva ? "italic" : "normal",
+                        textDecoration: cajaParaEstilo.subrayado ? "underline" : "none",
+                      }}
+                    >
+                      {textoMostrado}
+                    </span>
                   )}
                   <span className="absolute -top-4 left-0 text-[9px] font-semibold" style={{ color }}>
                     {fijo ? CAMPO_LABEL[id as Campo] : "Texto"}

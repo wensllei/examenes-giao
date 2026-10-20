@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type Color } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, degrees, type PDFFont, type PDFPage, type Color } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import fs from "node:fs";
 import path from "node:path";
@@ -39,6 +39,12 @@ export type CajaPdf = {
   tamanoFuente?: number;
   /** "normal" (ausente = normal) | "todo_mayusculas" | "capitalizado". */
   mayusculas?: Mayusculas;
+  /** Negrita/cursiva "sintéticas" (se dibujan con la misma fuente incrustada
+   * — grosor extra para negrita, inclinación para cursiva — no requieren
+   * tener el archivo de la variante Bold/Italic de la fuente). */
+  negrita?: boolean;
+  cursiva?: boolean;
+  subrayado?: boolean;
 };
 
 /** Caja de texto libre — mismo shape que CajaPdf, pero con contenido literal
@@ -96,10 +102,30 @@ async function cargarFuenteGoogleBytes(familia: string): Promise<Buffer> {
   return bytes;
 }
 
+// Alternativa a buscar por nombre: una URL directa a un .ttf. Algunas
+// fuentes variables de Google Fonts (confirmado con "Jost") generan un
+// archivo que la librería de incrustado (fontkit) no logra leer bien, sin
+// importar cómo se descargue — la única salida es que el admin pegue la URL
+// de un .ttf que sí funcione (de otra fuente, otro peso/variante, etc.).
+const fuenteUrlBytesCache = new Map<string, Buffer>();
+async function cargarFuenteDesdeUrl(url: string): Promise<Buffer> {
+  const cacheada = fuenteUrlBytesCache.get(url);
+  if (cacheada) return cacheada;
+
+  const resp = await fetch(url);
+  if (!resp.ok) {
+    throw new Error(`No se pudo descargar la fuente desde ${url}.`);
+  }
+  const bytes = Buffer.from(await resp.arrayBuffer());
+  fuenteUrlBytesCache.set(url, bytes);
+  return bytes;
+}
+
 async function embedFuente(
   pdfDoc: PDFDocument,
   fuenteId: FuenteId | null | undefined,
-  fuenteCustomNombre?: string | null
+  fuenteCustomNombre?: string | null,
+  fuenteCustomUrl?: string | null
 ): Promise<PDFFont> {
   if (fuenteId === "helvetica") return pdfDoc.embedFont(StandardFonts.Helvetica);
   if (fuenteId === "times_roman") return pdfDoc.embedFont(StandardFonts.TimesRoman);
@@ -110,9 +136,23 @@ async function embedFuente(
   // aunque el texto extraído/copiado seguía viéndose correcto). Se
   // incrusta la fuente completa; el costo en tamaño (~100-400KB) es
   // irrelevante para un PDF de una sola página.
-  if (fuenteId === "custom" && fuenteCustomNombre) {
-    const bytes = await cargarFuenteGoogleBytes(fuenteCustomNombre);
-    return pdfDoc.embedFont(bytes, { subset: false });
+  if (fuenteId === "custom") {
+    const origen = fuenteCustomUrl?.trim()
+      ? { bytes: await cargarFuenteDesdeUrl(fuenteCustomUrl.trim()), etiqueta: fuenteCustomUrl }
+      : fuenteCustomNombre
+        ? { bytes: await cargarFuenteGoogleBytes(fuenteCustomNombre), etiqueta: fuenteCustomNombre }
+        : null;
+
+    if (origen) {
+      try {
+        return await pdfDoc.embedFont(origen.bytes, { subset: false });
+      } catch (err) {
+        console.error("[embedFuente custom]", origen.etiqueta, err);
+        throw new Error(
+          `No se pudo incrustar la fuente "${origen.etiqueta}" — el archivo .ttf no es compatible. Prueba con otra URL de fuente (ej. otro peso/variante) o elige una de las tipografías empaquetadas.`
+        );
+      }
+    }
   }
 
   const archivo = ARCHIVO_POR_FUENTE[fuenteId ?? "eb_garamond"] ?? ARCHIVO_POR_FUENTE.eb_garamond!;
@@ -149,13 +189,44 @@ function dibujarTexto(page: PDFPage, font: PDFFont, textoOriginal: string, caja:
     x = caja.x + caja.ancho / 2 - anchoTexto / 2;
   }
 
-  page.drawText(texto, {
-    x,
-    y: cy - altoTexto / 2,
-    size,
-    font,
-    color,
-  });
+  const y = cy - altoTexto / 2;
+
+  // Negrita "sintética": redibuja el texto un par de veces con un
+  // desplazamiento de menos de 1pt — engrosa el trazo sin necesitar el
+  // archivo de la variante Bold de la fuente (que casi nunca está
+  // disponible para fuentes custom/por URL).
+  const desplazamientos = caja.negrita
+    ? [
+        [0, 0],
+        [size * 0.018, 0],
+        [0, size * 0.018],
+        [size * 0.018, size * 0.018],
+      ]
+    : [[0, 0]];
+
+  for (const [dx, dy] of desplazamientos) {
+    page.drawText(texto, {
+      x: x + dx,
+      y: y + dy,
+      size,
+      font,
+      color,
+      // Cursiva "sintética": inclina el texto ~12° en vez de necesitar la
+      // variante Italic de la fuente — mismo criterio que la negrita.
+      rotate: degrees(0),
+      xSkew: caja.cursiva ? degrees(12) : degrees(0),
+    });
+  }
+
+  if (caja.subrayado) {
+    const grosor = Math.max(0.75, size * 0.05);
+    page.drawLine({
+      start: { x, y: y - size * 0.12 },
+      end: { x: x + anchoTexto, y: y - size * 0.12 },
+      thickness: grosor,
+      color,
+    });
+  }
 }
 
 /**
@@ -169,6 +240,7 @@ export async function generarDiplomaPdf(params: {
   plantillaBytes: Uint8Array;
   fuente?: FuenteId | null;
   fuenteCustomNombre?: string | null;
+  fuenteCustomUrl?: string | null;
   cajaNombre: CajaPdf;
   cajaTitulo?: CajaPdf | null;
   cajaFecha?: CajaPdf | null;
@@ -183,6 +255,7 @@ export async function generarDiplomaPdf(params: {
     plantillaBytes,
     fuente,
     fuenteCustomNombre,
+    fuenteCustomUrl,
     cajaNombre,
     cajaTitulo,
     cajaFecha,
@@ -195,7 +268,7 @@ export async function generarDiplomaPdf(params: {
   } = params;
 
   const pdfDoc = await PDFDocument.load(plantillaBytes);
-  const font = await embedFuente(pdfDoc, fuente, fuenteCustomNombre);
+  const font = await embedFuente(pdfDoc, fuente, fuenteCustomNombre, fuenteCustomUrl);
   const page = pdfDoc.getPages()[0];
   const negro = rgb(0.06, 0.09, 0.16); // #0f172a, mismo tono que el resto del sistema
 
