@@ -918,7 +918,7 @@ export type Database = {
           alto_pt: number
           ancho_pt: number
           caja_fecha: Json | null
-          caja_nombre: Json
+          caja_nombre: Json | null
           caja_qr: Json | null
           caja_titulo: Json | null
           cajas_texto: Json
@@ -934,7 +934,7 @@ export type Database = {
           alto_pt: number
           ancho_pt: number
           caja_fecha?: Json | null
-          caja_nombre: Json
+          caja_nombre?: Json | null
           caja_qr?: Json | null
           caja_titulo?: Json | null
           cajas_texto?: Json
@@ -950,7 +950,7 @@ export type Database = {
           alto_pt?: number
           ancho_pt?: number
           caja_fecha?: Json | null
-          caja_nombre?: Json
+          caja_nombre?: Json | null
           caja_qr?: Json | null
           caja_titulo?: Json | null
           cajas_texto?: Json

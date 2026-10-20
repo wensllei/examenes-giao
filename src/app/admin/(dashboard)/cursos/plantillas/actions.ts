@@ -140,7 +140,7 @@ export async function eliminarPlantilla(
 export async function guardarCajasPlantilla(
   idPlantilla: number,
   cajas: {
-    caja_nombre: CajaPdf;
+    caja_nombre: CajaPdf | null;
     caja_titulo: CajaPdf | null;
     caja_fecha: CajaPdf | null;
     caja_qr: CajaPdf | null;

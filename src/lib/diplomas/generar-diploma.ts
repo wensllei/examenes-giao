@@ -7,15 +7,16 @@ import type { FuenteId } from "./fuentes";
 export type { FuenteId } from "./fuentes";
 export { FUENTES } from "./fuentes";
 
-export type Alineacion = "izquierda" | "centro" | "derecha";
+export type Alineacion = "izquierda" | "centro" | "derecha" | "justificado";
 
 /** Transformación de mayúsculas/minúsculas aplicada al texto justo antes de
  * dibujarlo — no cambia el dato guardado (nombre_impreso, el texto literal
  * de una caja, etc.), solo cómo se ve impreso en ESTA caja. */
-export type Mayusculas = "normal" | "todo_mayusculas" | "capitalizado";
+export type Mayusculas = "normal" | "todo_mayusculas" | "todo_minusculas" | "capitalizado";
 
 function aplicarMayusculas(texto: string, modo: Mayusculas | undefined): string {
   if (modo === "todo_mayusculas") return texto.toLocaleUpperCase("es");
+  if (modo === "todo_minusculas") return texto.toLocaleLowerCase("es");
   if (modo === "capitalizado") {
     return texto
       .toLocaleLowerCase("es")
@@ -102,22 +103,53 @@ async function cargarFuenteGoogleBytes(familia: string): Promise<Buffer> {
   return bytes;
 }
 
-// Alternativa a buscar por nombre: una URL directa a un .ttf. Algunas
-// fuentes variables de Google Fonts (confirmado con "Jost") generan un
-// archivo que la librería de incrustado (fontkit) no logra leer bien, sin
-// importar cómo se descargue — la única salida es que el admin pegue la URL
-// de un .ttf que sí funcione (de otra fuente, otro peso/variante, etc.).
+// Alternativa a buscar por nombre: una URL. Dos formas válidas:
+//  1) Un .ttf directo (de cualquier sitio).
+//  2) El link de "embed" que Google Fonts te da en fonts.google.com (un
+//     https://fonts.googleapis.com/css2?family=... — es una hoja de
+//     estilos, no el archivo en sí) — se detecta y se extrae el .ttf de
+//     adentro automáticamente, con el mismo truco de user-agent viejo que
+//     usa cargarFuenteGoogleBytes.
+// OJO: para algunas fuentes variables (confirmado con "Jost") el .ttf que
+// sirve Google Fonts no es compatible con la librería de incrustado, sin
+// importar cómo se pida — ni por nombre, ni por este link — en esos casos
+// la única salida real es una URL de un .ttf de otra fuente/sitio.
 const fuenteUrlBytesCache = new Map<string, Buffer>();
-async function cargarFuenteDesdeUrl(url: string): Promise<Buffer> {
-  const cacheada = fuenteUrlBytesCache.get(url);
+async function cargarFuenteDesdeUrl(urlSinLimpiar: string): Promise<Buffer> {
+  // Si el admin pegó el <link> HTML completo de Google Fonts en vez de solo
+  // el href (común al copiar desde "Get embed code"), corta cualquier cosa
+  // después de una comilla o espacio — deja solo la URL de verdad.
+  const urlOriginal = urlSinLimpiar.trim().split(/["'\s]/)[0];
+
+  const cacheada = fuenteUrlBytesCache.get(urlOriginal);
   if (cacheada) return cacheada;
 
-  const resp = await fetch(url);
+  let urlArchivo = urlOriginal;
+
+  // ¿Es un link de hoja de estilos de Google Fonts en vez de un .ttf
+  // directo? Se le pide con el user-agent viejo (igual que
+  // cargarFuenteGoogleBytes) y se extrae la URL del .ttf de adentro.
+  if (/^https:\/\/fonts\.googleapis\.com\/css/i.test(urlOriginal)) {
+    const cssResp = await fetch(urlOriginal, { headers: { "User-Agent": UA_VIEJO } });
+    if (!cssResp.ok) {
+      throw new Error(`No se pudo leer la hoja de estilos de Google Fonts: ${urlOriginal}`);
+    }
+    const css = await cssResp.text();
+    const match = css.match(/url\((https:\/\/fonts\.gstatic\.com\/[^)]+\.ttf)\)/);
+    if (!match) {
+      throw new Error(
+        `Esa URL de Google Fonts no devolvió un archivo .ttf (puede traer varias familias — revisa que el link solo tenga la fuente que quieres).`
+      );
+    }
+    urlArchivo = match[1];
+  }
+
+  const resp = await fetch(urlArchivo);
   if (!resp.ok) {
-    throw new Error(`No se pudo descargar la fuente desde ${url}.`);
+    throw new Error(`No se pudo descargar la fuente desde ${urlArchivo}.`);
   }
   const bytes = Buffer.from(await resp.arrayBuffer());
-  fuenteUrlBytesCache.set(url, bytes);
+  fuenteUrlBytesCache.set(urlOriginal, bytes);
   return bytes;
 }
 
@@ -170,28 +202,58 @@ function dibujarTexto(page: PDFPage, font: PDFFont, textoOriginal: string, caja:
   const texto = aplicarMayusculas(textoOriginal, caja.mayusculas);
   const tamanoMax = caja.tamanoFuente ?? Math.min(caja.alto * 0.7, 36);
   const padding = caja.ancho * 0.05;
+  const anchoDisponible = caja.ancho - padding * 2;
   let size = tamanoMax;
   let anchoTexto = font.widthOfTextAtSize(texto, size);
-  while (anchoTexto > caja.ancho - padding * 2 && size > 6) {
+  while (anchoTexto > anchoDisponible && size > 6) {
     size -= 1;
     anchoTexto = font.widthOfTextAtSize(texto, size);
   }
 
   const altoTexto = font.heightAtSize(size);
   const cy = caja.y + caja.alto / 2;
-
-  let x: number;
-  if (caja.alineacion === "izquierda") {
-    x = caja.x + padding;
-  } else if (caja.alineacion === "derecha") {
-    x = caja.x + caja.ancho - padding - anchoTexto;
-  } else {
-    x = caja.x + caja.ancho / 2 - anchoTexto / 2;
-  }
-
   const y = cy - altoTexto / 2;
 
-  // Negrita "sintética": redibuja el texto un par de veces con un
+  // "Justificado" solo tiene sentido con 2+ palabras (estirar una sola
+  // palabra se vería mal) — si no aplica, se dibuja como un solo bloque
+  // igual que las otras alineaciones.
+  const palabras = texto.split(/\s+/).filter(Boolean);
+  const puedeJustificar = caja.alineacion === "justificado" && palabras.length > 1 && anchoTexto < anchoDisponible;
+
+  // Cada "segmento" es un trozo de texto + la x donde empieza — para
+  // justificado son las palabras una por una con espacio extra calculado
+  // entre ellas; para todo lo demás, es el texto completo en un solo bloque.
+  let segmentos: { texto: string; x: number }[];
+  let xInicio: number;
+  let xFin: number;
+
+  if (puedeJustificar) {
+    const espacioExtra = (anchoDisponible - anchoTexto) / (palabras.length - 1);
+    let cursor = caja.x + padding;
+    segmentos = palabras.map((palabra) => {
+      const seg = { texto: palabra, x: cursor };
+      const anchoPalabra = font.widthOfTextAtSize(palabra, size);
+      const anchoEspacio = font.widthOfTextAtSize(" ", size);
+      cursor += anchoPalabra + anchoEspacio + espacioExtra;
+      return seg;
+    });
+    xInicio = caja.x + padding;
+    xFin = caja.x + padding + anchoDisponible;
+  } else {
+    let x: number;
+    if (caja.alineacion === "izquierda" || caja.alineacion === "justificado") {
+      x = caja.x + padding;
+    } else if (caja.alineacion === "derecha") {
+      x = caja.x + caja.ancho - padding - anchoTexto;
+    } else {
+      x = caja.x + caja.ancho / 2 - anchoTexto / 2;
+    }
+    segmentos = [{ texto, x }];
+    xInicio = x;
+    xFin = x + anchoTexto;
+  }
+
+  // Negrita "sintética": redibuja cada segmento un par de veces con un
   // desplazamiento de menos de 1pt — engrosa el trazo sin necesitar el
   // archivo de la variante Bold de la fuente (que casi nunca está
   // disponible para fuentes custom/por URL).
@@ -204,25 +266,26 @@ function dibujarTexto(page: PDFPage, font: PDFFont, textoOriginal: string, caja:
       ]
     : [[0, 0]];
 
-  for (const [dx, dy] of desplazamientos) {
-    page.drawText(texto, {
-      x: x + dx,
-      y: y + dy,
-      size,
-      font,
-      color,
-      // Cursiva "sintética": inclina el texto ~12° en vez de necesitar la
-      // variante Italic de la fuente — mismo criterio que la negrita.
-      rotate: degrees(0),
-      xSkew: caja.cursiva ? degrees(12) : degrees(0),
-    });
+  for (const seg of segmentos) {
+    for (const [dx, dy] of desplazamientos) {
+      page.drawText(seg.texto, {
+        x: seg.x + dx,
+        y: y + dy,
+        size,
+        font,
+        color,
+        // Cursiva "sintética": inclina el texto ~12° en vez de necesitar la
+        // variante Italic de la fuente — mismo criterio que la negrita.
+        xSkew: caja.cursiva ? degrees(12) : degrees(0),
+      });
+    }
   }
 
   if (caja.subrayado) {
     const grosor = Math.max(0.75, size * 0.05);
     page.drawLine({
-      start: { x, y: y - size * 0.12 },
-      end: { x: x + anchoTexto, y: y - size * 0.12 },
+      start: { x: xInicio, y: y - size * 0.12 },
+      end: { x: xFin, y: y - size * 0.12 },
       thickness: grosor,
       color,
     });
@@ -230,9 +293,10 @@ function dibujarTexto(page: PDFPage, font: PDFFont, textoOriginal: string, caja:
 }
 
 /**
- * Genera el PDF final de un diploma: plantilla + nombre del participante
- * (obligatorio) + título del curso / fecha / QR (opcionales, solo si la
- * plantilla tiene esa caja configurada). No se persiste en ningún lado —
+ * Genera el PDF final de un diploma: plantilla + nombre del participante /
+ * título del curso / fecha / QR — las cuatro son opcionales, solo se
+ * dibujan si la plantilla tiene esa caja configurada (el admin puede
+ * quitar cualquiera, incluido el nombre). No se persiste en ningún lado —
  * se genera al vuelo cada vez que se pide (mismo criterio que el QR de
  * certificados, que tampoco se guarda como archivo).
  */
@@ -241,7 +305,7 @@ export async function generarDiplomaPdf(params: {
   fuente?: FuenteId | null;
   fuenteCustomNombre?: string | null;
   fuenteCustomUrl?: string | null;
-  cajaNombre: CajaPdf;
+  cajaNombre?: CajaPdf | null;
   cajaTitulo?: CajaPdf | null;
   cajaFecha?: CajaPdf | null;
   cajaQr?: CajaPdf | null;
@@ -272,19 +336,35 @@ export async function generarDiplomaPdf(params: {
   const page = pdfDoc.getPages()[0];
   const negro = rgb(0.06, 0.09, 0.16); // #0f172a, mismo tono que el resto del sistema
 
-  // NFC: algunos navegadores/teclados (ej. composición de acentos en Mac)
-  // guardan "o" + tilde combinante por separado (NFD) en vez de "ó" ya
-  // compuesta. Las fuentes estándar de pdf-lib (Helvetica/Times, WinAnsi)
-  // no saben codificar el acento combinante suelto y truena "WinAnsi
-  // cannot encode...". Normalizar a NFC lo compone antes de dibujar.
-  dibujarTexto(page, font, nombre.normalize("NFC"), cajaNombre, negro);
+  // Con fuentes custom (por nombre o por URL), fontkit a veces solo truena
+  // al DIBUJAR (no al incrustar) — el error real pasa adentro de
+  // widthOfTextAtSize/drawText, no en embedFont. Por eso todo el bloque de
+  // dibujo queda envuelto aquí, no solo el incrustado en embedFuente().
+  try {
+    // NFC: algunos navegadores/teclados (ej. composición de acentos en Mac)
+    // guardan "o" + tilde combinante por separado (NFD) en vez de "ó" ya
+    // compuesta. Las fuentes estándar de pdf-lib (Helvetica/Times, WinAnsi)
+    // no saben codificar el acento combinante suelto y truena "WinAnsi
+    // cannot encode...". Normalizar a NFC lo compone antes de dibujar.
+    if (cajaNombre) {
+      dibujarTexto(page, font, nombre.normalize("NFC"), cajaNombre, negro);
+    }
 
-  if (cajaTitulo && tituloCurso) {
-    dibujarTexto(page, font, tituloCurso.normalize("NFC"), cajaTitulo, negro);
-  }
+    if (cajaTitulo && tituloCurso) {
+      dibujarTexto(page, font, tituloCurso.normalize("NFC"), cajaTitulo, negro);
+    }
 
-  if (cajaFecha && fecha) {
-    dibujarTexto(page, font, fecha.normalize("NFC"), cajaFecha, negro);
+    if (cajaFecha && fecha) {
+      dibujarTexto(page, font, fecha.normalize("NFC"), cajaFecha, negro);
+    }
+  } catch (err) {
+    console.error("[generarDiplomaPdf] dibujarTexto", err);
+    if (fuente === "custom") {
+      throw new Error(
+        `No se pudo usar esta tipografía personalizada — el archivo .ttf no es compatible con el generador de PDFs (pasa con algunas fuentes variables, ej. "Jost"). Prueba con otra URL de fuente o elige una de las tipografías empaquetadas.`
+      );
+    }
+    throw err;
   }
 
   if (cajaQr && qrPngBuffer) {

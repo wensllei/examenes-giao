@@ -7,15 +7,24 @@ import { FUENTES, type FuenteId } from "@/lib/diplomas/fuentes";
 import type { CajaPdf, CajaTexto, Alineacion, Mayusculas } from "@/lib/diplomas/generar-diploma";
 import { listarParticipantesCurso } from "../../../[id]/actions";
 
-const ALINEACION_LABEL: Record<Alineacion, string> = {
-  izquierda: "Izquierda",
-  centro: "Centro",
-  derecha: "Derecha",
+const ALINEACION_TOOLTIP: Record<Alineacion, string> = {
+  izquierda: "Alinear a la izquierda",
+  centro: "Centrar",
+  derecha: "Alinear a la derecha",
+  justificado: "Justificar (estira el texto a todo el ancho de la caja)",
 };
 
-const MAYUSCULAS_LABEL: Record<Mayusculas, string> = {
+const MAYUSCULAS_LETRA: Record<Mayusculas, string> = {
+  normal: "N",
+  todo_mayusculas: "M",
+  todo_minusculas: "m",
+  capitalizado: "C",
+};
+
+const MAYUSCULAS_TOOLTIP: Record<Mayusculas, string> = {
   normal: "Normal",
   todo_mayusculas: "MAYÚSCULAS",
+  todo_minusculas: "minúsculas",
   capitalizado: "Capitalizado",
 };
 
@@ -56,7 +65,7 @@ const TEXTO_MUESTRA: Record<Exclude<Campo, "qr">, string> = {
 };
 
 type Cajas = {
-  nombre: CajaPdf;
+  nombre: CajaPdf | null;
   titulo: CajaPdf | null;
   fecha: CajaPdf | null;
   qr: CajaPdf | null;
@@ -112,6 +121,55 @@ function generarIdTexto(): string {
   return `texto-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+/** Icono de alineación estilo Word — 4 líneas horizontales de distinto
+ * ancho, acomodadas según el tipo (izquierda/centro/derecha/justificado). */
+function IconoAlineacion({ tipo }: { tipo: Alineacion }) {
+  const filas: { x1: number; x2: number }[] =
+    tipo === "izquierda"
+      ? [
+          { x1: 2, x2: 14 },
+          { x1: 2, x2: 10 },
+          { x1: 2, x2: 14 },
+          { x1: 2, x2: 8 },
+        ]
+      : tipo === "derecha"
+        ? [
+            { x1: 4, x2: 16 },
+            { x1: 8, x2: 16 },
+            { x1: 4, x2: 16 },
+            { x1: 10, x2: 16 },
+          ]
+        : tipo === "centro"
+          ? [
+              { x1: 2, x2: 16 },
+              { x1: 5, x2: 13 },
+              { x1: 3, x2: 15 },
+              { x1: 6, x2: 12 },
+            ]
+          : [
+              { x1: 2, x2: 16 },
+              { x1: 2, x2: 16 },
+              { x1: 2, x2: 16 },
+              { x1: 2, x2: 12 },
+            ];
+  return (
+    <svg viewBox="0 0 18 14" width="16" height="14" aria-hidden="true">
+      {filas.map((f, i) => (
+        <line
+          key={i}
+          x1={f.x1}
+          x2={f.x2}
+          y1={1.5 + i * 3.7}
+          y2={1.5 + i * 3.7}
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      ))}
+    </svg>
+  );
+}
+
 export function PlantillaPicker({
   idPlantilla,
   pdfUrl,
@@ -153,6 +211,7 @@ export function PlantillaPicker({
   const [guardando, setGuardando] = useState(false);
   const [clipboard, setClipboard] = useState<Clipboard | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; campo: string } | null>(null);
+  const [menuAgregarAbierto, setMenuAgregarAbierto] = useState(false);
   const [cajaTemporalPx, setCajaTemporalPx] = useState<CajaPx | null>(null);
   // Espejo del arrastre actual, SOLO con lo que el render necesita (campo/
   // modo/esquina) — arrastreRef sigue siendo la fuente de verdad para los
@@ -240,11 +299,28 @@ export function PlantillaPicker({
 
   function quitarItem(id: string) {
     if (esCampoFijo(id)) {
-      if (id === "nombre") return;
       setCajas((prev) => ({ ...prev, [id]: null }));
     } else {
       setCajasTexto((prev) => prev.filter((c) => c.id !== id));
     }
+  }
+
+  /** Agrega uno de los 4 campos fijos con una geometría por defecto —
+   * equivalente a "+ Caja de texto" pero para nombre/título/fecha/QR. */
+  function agregarCampoFijo(campo: Campo) {
+    const ancho = anchoPt * 0.5;
+    const alto = Math.max(16, altoPt * 0.07);
+    const presentes = CAMPOS.filter((c) => cajas[c]).length;
+    const nueva: CajaPdf = {
+      x: (anchoPt - ancho) / 2,
+      y: altoPt * 0.5 - presentes * (alto + 8),
+      ancho,
+      alto,
+      alineacion: "centro",
+    };
+    setCajas((prev) => ({ ...prev, [campo]: nueva }));
+    setCampoActivo(campo);
+    setCampoSeleccionado(campo);
   }
 
   function agregarCajaTexto() {
@@ -343,7 +419,7 @@ export function PlantillaPicker({
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
-      if (!campoSeleccionado || campoSeleccionado === "nombre") return;
+      if (!campoSeleccionado) return;
       const tag = (document.activeElement?.tagName ?? "").toUpperCase();
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
       e.preventDefault();
@@ -354,10 +430,12 @@ export function PlantillaPicker({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [campoSeleccionado]);
 
-  // Cierra el menú contextual al hacer clic en cualquier otro lugar.
+  // Cierra el menú contextual y el de "+ Agregar" al hacer clic en
+  // cualquier otro lugar.
   useEffect(() => {
     function cerrar() {
       setMenu(null);
+      setMenuAgregarAbierto(false);
     }
     window.addEventListener("click", cerrar);
     return () => window.removeEventListener("click", cerrar);
@@ -539,10 +617,8 @@ export function PlantillaPicker({
 
   function cortarCaja(id: string) {
     copiarCaja(id);
-    if (id !== "nombre") {
-      quitarItem(id);
-      if (campoSeleccionado === id) setCampoSeleccionado(null);
-    }
+    quitarItem(id);
+    if (campoSeleccionado === id) setCampoSeleccionado(null);
   }
 
   function pegarEnCaja(id: string) {
@@ -662,105 +738,160 @@ export function PlantillaPicker({
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="fuente-url" className="text-sm font-medium text-slate-700">
-              O URL directa a un .ttf:
+              O pega una URL:
             </label>
             <input
               id="fuente-url"
               type="text"
               value={fuenteCustomUrl}
               onChange={(e) => setFuenteCustomUrl(e.target.value)}
-              placeholder="https://.../mi-fuente.ttf"
-              className="w-96 rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+              placeholder="Un .ttf directo, o el link de Google Fonts (fonts.googleapis.com/css2?family=...)"
+              className="w-[420px] rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
             />
           </div>
-          <p className="-mt-2 text-xs text-slate-400">
-            Úsala si el nombre no funciona — algunas fuentes variables de
-            Google Fonts (confirmado con &quot;Jost&quot;) generan un archivo
-            que no se puede incrustar sin importar cómo se descargue. Si
-            está llena, tiene prioridad sobre el nombre de arriba.
-          </p>
+          <div className="-mt-2 max-w-xl text-xs text-slate-400">
+            <p>
+              Si está llena, tiene prioridad sobre el nombre de arriba. Acepta
+              dos cosas: (1) la URL de un archivo <code>.ttf</code> directo, o
+              (2) el link que Google Fonts te da al elegir una tipografía ahí
+              (botón &quot;Get font&quot; → &quot;Get embed code&quot;,
+              algo como{" "}
+              <code className="break-all">
+                https://fonts.googleapis.com/css2?family=Jost
+              </code>
+              ) — en ese caso se extrae el archivo automáticamente. Si el
+              link trae varias familias juntas (ej.{" "}
+              <code>family=Jost...&amp;family=Roboto...</code>), solo se usa
+              la primera — mejor pega el link de una sola familia a la vez.
+            </p>
+            <p className="mt-1">
+              <strong>Importante para &quot;Jost&quot; en particular</strong>:
+              confirmamos que el archivo que sirve Google Fonts para esa
+              familia no se puede incrustar (ni por nombre, ni por este link),
+              sin importar cómo se pida — para Jost específicamente necesitas
+              un <code>.ttf</code> de otro sitio (no de Google Fonts).
+            </p>
+          </div>
         </>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-medium text-slate-700">Editando caja:</p>
-        {CAMPOS.map((campo) => (
-          <button
+      <div className="flex flex-wrap items-center gap-1.5">
+        <p className="text-sm font-medium text-slate-700">Cajas:</p>
+        {CAMPOS.filter((campo) => cajas[campo]).map((campo) => (
+          <span
             key={campo}
-            type="button"
-            onClick={() => {
-              setCampoActivo(campo);
-              setCampoSeleccionado(cajas[campo] ? campo : null);
+            className="inline-flex items-center overflow-hidden rounded-full border text-xs font-medium"
+            style={{
+              borderColor: CAMPO_COLOR[campo],
+              color: campoActivo === campo ? "#fff" : CAMPO_COLOR[campo],
+              backgroundColor: campoActivo === campo ? CAMPO_COLOR[campo] : "transparent",
             }}
-            className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
-              campoActivo === campo
-                ? "text-white"
-                : "border-slate-300 text-slate-600 hover:bg-slate-100"
-            }`}
-            style={
-              campoActivo === campo
-                ? { backgroundColor: CAMPO_COLOR[campo], borderColor: CAMPO_COLOR[campo] }
-                : undefined
-            }
           >
-            {CAMPO_LABEL[campo]}
-            {campo !== "nombre" && cajas[campo] && " ✓"}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCampoActivo(campo);
+                setCampoSeleccionado(campo);
+              }}
+              className="px-2.5 py-1"
+            >
+              {CAMPO_LABEL[campo]}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                quitarItem(campo);
+                if (campoSeleccionado === campo) setCampoSeleccionado(null);
+              }}
+              title={`Quitar ${CAMPO_LABEL[campo]}`}
+              className="px-1.5 py-1 opacity-70 hover:opacity-100"
+            >
+              ×
+            </button>
+          </span>
         ))}
-        <div className="mx-1 h-5 w-px bg-slate-200" />
         {cajasTexto.map((c) => (
-          <button
+          <span
             key={c.id}
-            type="button"
-            onClick={() => {
-              setCampoActivo(c.id);
-              setCampoSeleccionado(c.id);
+            className="inline-flex items-center overflow-hidden rounded-full border text-xs font-medium"
+            style={{
+              borderColor: COLOR_TEXTO_LIBRE,
+              color: campoActivo === c.id ? "#fff" : COLOR_TEXTO_LIBRE,
+              backgroundColor: campoActivo === c.id ? COLOR_TEXTO_LIBRE : "transparent",
             }}
-            className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
-              campoActivo === c.id ? "text-white" : "border-slate-300 text-slate-600 hover:bg-slate-100"
-            }`}
-            style={
-              campoActivo === c.id
-                ? { backgroundColor: COLOR_TEXTO_LIBRE, borderColor: COLOR_TEXTO_LIBRE }
-                : undefined
-            }
           >
-            {etiquetaDe(c.id)}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCampoActivo(c.id);
+                setCampoSeleccionado(c.id);
+              }}
+              className="px-2.5 py-1"
+            >
+              {etiquetaDe(c.id)}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                quitarItem(c.id);
+                if (campoSeleccionado === c.id) setCampoSeleccionado(null);
+              }}
+              title="Quitar esta caja de texto"
+              className="px-1.5 py-1 opacity-70 hover:opacity-100"
+            >
+              ×
+            </button>
+          </span>
         ))}
-        <button
-          type="button"
-          onClick={agregarCajaTexto}
-          className="rounded-lg border border-dashed px-3 py-1.5 text-sm font-medium transition hover:bg-slate-100"
-          style={{ borderColor: COLOR_TEXTO_LIBRE, color: COLOR_TEXTO_LIBRE }}
-        >
-          + Caja de texto
-        </button>
-        {esCampoFijo(campoActivo) && campoActivo !== "nombre" && cajas[campoActivo as Campo] && (
+
+        <div className="relative">
           <button
             type="button"
-            onClick={() => {
-              quitarItem(campoActivo);
-              setCampoSeleccionado(null);
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuAgregarAbierto((v) => !v);
             }}
-            className="text-xs font-medium text-red-600 hover:underline"
+            title="Agregar caja"
+            className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-400 text-sm font-bold text-slate-500 transition hover:bg-slate-100"
           >
-            Quitar esta caja
+            +
           </button>
-        )}
-        {activaEsTextoLibre && (
-          <button
-            type="button"
-            onClick={() => {
-              quitarItem(campoActivo);
-              setCampoActivo("nombre");
-              setCampoSeleccionado(null);
-            }}
-            className="text-xs font-medium text-red-600 hover:underline"
-          >
-            Eliminar esta caja de texto
-          </button>
-        )}
+          {menuAgregarAbierto && (
+            <div
+              className="absolute left-0 top-7 z-20 w-56 rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {CAMPOS.filter((campo) => !cajas[campo]).map((campo) => (
+                <button
+                  key={campo}
+                  type="button"
+                  onClick={() => {
+                    agregarCampoFijo(campo);
+                    setMenuAgregarAbierto(false);
+                  }}
+                  className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100"
+                >
+                  {CAMPO_LABEL[campo]}
+                </button>
+              ))}
+              {CAMPOS.every((campo) => cajas[campo]) && (
+                <p className="px-3 py-1.5 text-xs text-slate-400">Ya agregaste los 4 campos fijos.</p>
+              )}
+              <div className="my-1 border-t border-slate-100" />
+              <button
+                type="button"
+                onClick={() => {
+                  agregarCajaTexto();
+                  setMenuAgregarAbierto(false);
+                }}
+                className="block w-full px-3 py-1.5 text-left hover:bg-slate-100"
+                style={{ color: COLOR_TEXTO_LIBRE }}
+              >
+                + Caja de texto personalizada
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {activaEsTextoLibre && (
@@ -778,21 +909,22 @@ export function PlantillaPicker({
 
       {campoActivo !== "qr" && cajaActivaActual && (
         <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm font-medium text-slate-700">Alineación del texto:</p>
-          {(Object.keys(ALINEACION_LABEL) as Alineacion[]).map((a) => {
+          <p className="text-sm font-medium text-slate-700">Alineación:</p>
+          {(["izquierda", "centro", "derecha", "justificado"] as Alineacion[]).map((a) => {
             const actual = (cajaActivaActual.alineacion ?? "centro") === a;
             return (
               <button
                 key={a}
                 type="button"
                 onClick={() => cambiarAlineacion(a)}
-                className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
+                title={ALINEACION_TOOLTIP[a]}
+                className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
                   actual
                     ? "border-[#0d1b42] bg-[#0d1b42] text-white"
                     : "border-slate-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                {ALINEACION_LABEL[a]}
+                <IconoAlineacion tipo={a} />
               </button>
             );
           })}
@@ -815,20 +947,21 @@ export function PlantillaPicker({
       {campoActivo !== "qr" && cajaActivaActual && (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-slate-700">Texto:</p>
-          {(Object.keys(MAYUSCULAS_LABEL) as Mayusculas[]).map((m) => {
+          {(["normal", "todo_mayusculas", "todo_minusculas", "capitalizado"] as Mayusculas[]).map((m) => {
             const actual = (cajaActivaActual.mayusculas ?? "normal") === m;
             return (
               <button
                 key={m}
                 type="button"
                 onClick={() => cambiarMayusculas(m)}
-                className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
+                title={MAYUSCULAS_TOOLTIP[m]}
+                className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm font-bold transition ${
                   actual
                     ? "border-[#0d1b42] bg-[#0d1b42] text-white"
                     : "border-slate-300 text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                {MAYUSCULAS_LABEL[m]}
+                {MAYUSCULAS_LETRA[m]}
               </button>
             );
           })}
@@ -843,35 +976,38 @@ export function PlantillaPicker({
           <button
             type="button"
             onClick={() => alternarEstilo("negrita")}
-            className={`rounded-lg border px-3 py-1 text-xs font-bold transition ${
+            title="Negrita"
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm font-bold transition ${
               cajaActivaActual.negrita
                 ? "border-[#0d1b42] bg-[#0d1b42] text-white"
                 : "border-slate-300 text-slate-600 hover:bg-slate-100"
             }`}
           >
-            Negrita
+            N
           </button>
           <button
             type="button"
             onClick={() => alternarEstilo("cursiva")}
-            className={`rounded-lg border px-3 py-1 text-xs italic transition ${
+            title="Cursiva"
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm italic transition ${
               cajaActivaActual.cursiva
                 ? "border-[#0d1b42] bg-[#0d1b42] text-white"
                 : "border-slate-300 text-slate-600 hover:bg-slate-100"
             }`}
           >
-            Cursiva
+            K
           </button>
           <button
             type="button"
             onClick={() => alternarEstilo("subrayado")}
-            className={`rounded-lg border px-3 py-1 text-xs underline transition ${
+            title="Subrayado"
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm underline transition ${
               cajaActivaActual.subrayado
                 ? "border-[#0d1b42] bg-[#0d1b42] text-white"
                 : "border-slate-300 text-slate-600 hover:bg-slate-100"
             }`}
           >
-            Subrayado
+            S
           </button>
           <span className="text-xs text-slate-400">
             Se pueden combinar entre sí y con lo de arriba.
@@ -956,7 +1092,7 @@ export function PlantillaPicker({
               const tamanoPt = cajaParaEstilo.tamanoFuente ?? Math.min(px.alto * 0.7, 36);
               const tamanoPx = Math.max(8, tamanoPt * escala);
               const justify =
-                cajaParaEstilo.alineacion === "izquierda"
+                cajaParaEstilo.alineacion === "izquierda" || cajaParaEstilo.alineacion === "justificado"
                   ? "flex-start"
                   : cajaParaEstilo.alineacion === "derecha"
                     ? "flex-end"
@@ -1176,12 +1312,11 @@ export function PlantillaPicker({
           </button>
           <button
             type="button"
-            disabled={menu.campo === "nombre"}
             onClick={() => {
               cortarCaja(menu.campo);
               setMenu(null);
             }}
-            className="block w-full px-4 py-1.5 text-left text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+            className="block w-full px-4 py-1.5 text-left text-slate-700 hover:bg-slate-100"
           >
             Cortar
           </button>
@@ -1199,13 +1334,12 @@ export function PlantillaPicker({
           <div className="my-1 border-t border-slate-100" />
           <button
             type="button"
-            disabled={menu.campo === "nombre"}
             onClick={() => {
-              if (menu.campo !== "nombre") quitarItem(menu.campo);
+              quitarItem(menu.campo);
               if (campoSeleccionado === menu.campo) setCampoSeleccionado(null);
               setMenu(null);
             }}
-            className="block w-full px-4 py-1.5 text-left text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+            className="block w-full px-4 py-1.5 text-left text-red-600 hover:bg-red-50"
           >
             Eliminar caja
           </button>
