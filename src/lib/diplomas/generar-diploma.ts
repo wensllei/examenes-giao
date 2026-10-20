@@ -56,6 +56,10 @@ export type CajaTexto = CajaPdf & { id: string; texto: string };
 const ARCHIVO_POR_FUENTE: Partial<Record<FuenteId, string>> = {
   eb_garamond: "eb-garamond.ttf",
   montserrat: "montserrat.ttf",
+  // El .ttf de "Jost" que sirve Google Fonts no es compatible con fontkit
+  // (ver comentarios más abajo) — este viene de 1001fonts.net y sí funciona,
+  // por eso se empaqueta en vez de descargarse en tiempo real.
+  jost: "jost.ttf",
 };
 
 const fuenteBytesCache = new Map<string, Buffer>();

@@ -735,337 +735,6 @@ export function PlantillaPicker({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor="fuente-picker" className="text-sm font-medium text-slate-700">
-          Tipografía:
-        </label>
-        <select
-          id="fuente-picker"
-          value={fuente}
-          onChange={(e) => setFuente(e.target.value as FuenteId)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-        >
-          {FUENTES.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-        {fuente === "custom" && (
-          <a
-            href="https://fonts.google.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs font-medium text-[#0d1b42] hover:underline"
-          >
-            Buscar en fonts.google.com ↗
-          </a>
-        )}
-      </div>
-      {fuente === "custom" && (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="fuente-url" className="text-sm font-medium text-slate-700">
-              URL de la fuente:
-            </label>
-            <div className="relative">
-              <input
-                id="fuente-url"
-                type="text"
-                value={fuenteCustomUrl}
-                onChange={(e) => setFuenteCustomUrl(e.target.value)}
-                placeholder="Un .ttf directo, o el link de Google Fonts (fonts.googleapis.com/css2?family=...)"
-                className="w-[420px] rounded-lg border border-slate-300 py-1.5 pl-3 pr-9 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-              />
-              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
-                {estadoFuenteUrl === "cargando" && (
-                  <span
-                    title="Comprobando..."
-                    className="block h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-[#0d1b42]"
-                  />
-                )}
-                {estadoFuenteUrl === "ok" && (
-                  <span title="Fuente cargada correctamente" className="text-base font-bold text-emerald-600">
-                    ✓
-                  </span>
-                )}
-                {estadoFuenteUrl === "error" && (
-                  <span title={errorFuenteUrl ?? "No se pudo cargar"} className="text-base font-bold text-red-600">
-                    ✗
-                  </span>
-                )}
-              </span>
-            </div>
-          </div>
-          {estadoFuenteUrl === "error" && errorFuenteUrl && (
-            <p className="-mt-2 max-w-xl text-xs text-red-600">{errorFuenteUrl}</p>
-          )}
-          <div className="-mt-2 max-w-xl text-xs text-slate-400">
-            <p>
-              Acepta dos cosas: (1) la URL de un archivo <code>.ttf</code>{" "}
-              directo, o (2) el link que Google Fonts te da al elegir una
-              tipografía ahí (botón &quot;Get font&quot; → &quot;Get embed
-              code&quot;), algo como{" "}
-              <code className="break-all">
-                https://fonts.googleapis.com/css2?family=Jost
-              </code>
-              ) — en ese caso se extrae el archivo automáticamente. Si el
-              link trae varias familias juntas (ej.{" "}
-              <code>family=Jost...&amp;family=Roboto...</code>), solo se usa
-              la primera — mejor pega el link de una sola familia a la vez.
-              Se descarga una sola vez por lote de diplomas, no por diploma.
-            </p>
-          </div>
-        </>
-      )}
-
-      <div className="flex flex-wrap items-center gap-1.5">
-        <p className="text-sm font-medium text-slate-700">Cajas:</p>
-        {CAMPOS.filter((campo) => cajas[campo]).map((campo) => (
-          <span
-            key={campo}
-            className="inline-flex items-center overflow-hidden rounded-full border text-xs font-medium"
-            style={{
-              borderColor: CAMPO_COLOR[campo],
-              color: campoActivo === campo ? "#fff" : CAMPO_COLOR[campo],
-              backgroundColor: campoActivo === campo ? CAMPO_COLOR[campo] : "transparent",
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setCampoActivo(campo);
-                setCampoSeleccionado(campo);
-              }}
-              className="px-2.5 py-1"
-            >
-              {CAMPO_LABEL[campo]}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                quitarItem(campo);
-                if (campoSeleccionado === campo) setCampoSeleccionado(null);
-              }}
-              title={`Quitar ${CAMPO_LABEL[campo]}`}
-              className="px-1.5 py-1 opacity-70 hover:opacity-100"
-            >
-              ×
-            </button>
-          </span>
-        ))}
-        {cajasTexto.map((c) => (
-          <span
-            key={c.id}
-            className="inline-flex items-center overflow-hidden rounded-full border text-xs font-medium"
-            style={{
-              borderColor: COLOR_TEXTO_LIBRE,
-              color: campoActivo === c.id ? "#fff" : COLOR_TEXTO_LIBRE,
-              backgroundColor: campoActivo === c.id ? COLOR_TEXTO_LIBRE : "transparent",
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setCampoActivo(c.id);
-                setCampoSeleccionado(c.id);
-              }}
-              className="px-2.5 py-1"
-            >
-              {etiquetaDe(c.id)}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                quitarItem(c.id);
-                if (campoSeleccionado === c.id) setCampoSeleccionado(null);
-              }}
-              title="Quitar esta caja de texto"
-              className="px-1.5 py-1 opacity-70 hover:opacity-100"
-            >
-              ×
-            </button>
-          </span>
-        ))}
-
-        <div className="relative">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuAgregarAbierto((v) => !v);
-            }}
-            title="Agregar caja"
-            className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-400 text-sm font-bold text-slate-500 transition hover:bg-slate-100"
-          >
-            +
-          </button>
-          {menuAgregarAbierto && (
-            <div
-              className="absolute left-0 top-7 z-20 w-56 rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {CAMPOS.filter((campo) => !cajas[campo]).map((campo) => (
-                <button
-                  key={campo}
-                  type="button"
-                  onClick={() => {
-                    agregarCampoFijo(campo);
-                    setMenuAgregarAbierto(false);
-                  }}
-                  className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100"
-                >
-                  {CAMPO_LABEL[campo]}
-                </button>
-              ))}
-              {CAMPOS.every((campo) => cajas[campo]) && (
-                <p className="px-3 py-1.5 text-xs text-slate-400">Ya agregaste los 4 campos fijos.</p>
-              )}
-              <div className="my-1 border-t border-slate-100" />
-              <button
-                type="button"
-                onClick={() => {
-                  agregarCajaTexto();
-                  setMenuAgregarAbierto(false);
-                }}
-                className="block w-full px-3 py-1.5 text-left hover:bg-slate-100"
-                style={{ color: COLOR_TEXTO_LIBRE }}
-              >
-                + Caja de texto personalizada
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {activaEsTextoLibre && (
-        <label className="flex w-full max-w-xl flex-col gap-1">
-          <span className="text-sm font-medium text-slate-700">Texto de esta caja</span>
-          <input
-            type="text"
-            value={cajasTexto.find((c) => c.id === campoActivo)?.texto ?? ""}
-            onChange={(e) => cambiarTextoLibre(campoActivo, e.target.value)}
-            placeholder="Ej. Lic. María Ruiz — Directora General"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-          />
-        </label>
-      )}
-
-      {campoActivo !== "qr" && cajaActivaActual && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm font-medium text-slate-700">Alineación:</p>
-          {(["izquierda", "centro", "derecha", "justificado"] as Alineacion[]).map((a) => {
-            const actual = (cajaActivaActual.alineacion ?? "centro") === a;
-            return (
-              <button
-                key={a}
-                type="button"
-                onClick={() => cambiarAlineacion(a)}
-                title={ALINEACION_TOOLTIP[a]}
-                className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
-                  actual
-                    ? "border-[#0d1b42] bg-[#0d1b42] text-white"
-                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                <IconoAlineacion tipo={a} />
-              </button>
-            );
-          })}
-          <label htmlFor="tamano-fuente" className="ml-4 text-sm font-medium text-slate-700">
-            Tamaño de letra:
-          </label>
-          <input
-            id="tamano-fuente"
-            type="number"
-            min={6}
-            max={72}
-            placeholder="auto"
-            value={cajaActivaActual.tamanoFuente ?? ""}
-            onChange={(e) => cambiarTamanoFuente(e.target.value)}
-            className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-          />
-          <span className="text-xs text-slate-400">pt (vacío = automático)</span>
-        </div>
-      )}
-      {campoActivo !== "qr" && cajaActivaActual && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm font-medium text-slate-700">Texto:</p>
-          {(["normal", "todo_mayusculas", "todo_minusculas", "capitalizado"] as Mayusculas[]).map((m) => {
-            const actual = (cajaActivaActual.mayusculas ?? "normal") === m;
-            return (
-              <button
-                key={m}
-                type="button"
-                onClick={() => cambiarMayusculas(m)}
-                title={MAYUSCULAS_TOOLTIP[m]}
-                className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm font-bold transition ${
-                  actual
-                    ? "border-[#0d1b42] bg-[#0d1b42] text-white"
-                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                {MAYUSCULAS_LETRA[m]}
-              </button>
-            );
-          })}
-          <span className="text-xs text-slate-400">
-            Solo cambia cómo se ve impreso, no el dato guardado.
-          </span>
-        </div>
-      )}
-      {campoActivo !== "qr" && cajaActivaActual && (
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm font-medium text-slate-700">Estilo:</p>
-          <button
-            type="button"
-            onClick={() => alternarEstilo("negrita")}
-            title="Negrita"
-            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm font-bold transition ${
-              cajaActivaActual.negrita
-                ? "border-[#0d1b42] bg-[#0d1b42] text-white"
-                : "border-slate-300 text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            N
-          </button>
-          <button
-            type="button"
-            onClick={() => alternarEstilo("cursiva")}
-            title="Cursiva"
-            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm italic transition ${
-              cajaActivaActual.cursiva
-                ? "border-[#0d1b42] bg-[#0d1b42] text-white"
-                : "border-slate-300 text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            K
-          </button>
-          <button
-            type="button"
-            onClick={() => alternarEstilo("subrayado")}
-            title="Subrayado"
-            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm underline transition ${
-              cajaActivaActual.subrayado
-                ? "border-[#0d1b42] bg-[#0d1b42] text-white"
-                : "border-slate-300 text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            S
-          </button>
-          <span className="text-xs text-slate-400">
-            Se pueden combinar entre sí y con lo de arriba.
-          </span>
-        </div>
-      )}
-      <p className="text-xs text-slate-400">
-        Haz clic y arrastra sobre un área vacía para dibujar una caja nueva
-        para el campo activo. Haz clic sobre una caja ya dibujada para
-        seleccionarla — luego arrástrala para moverla, o sus esquinas para
-        redimensionarla. Con una caja seleccionada, Suprimir/Retroceso la
-        elimina; clic derecho abre copiar/cortar/pegar/eliminar.
-      </p>
-
       <div className="flex items-start gap-6">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
 
@@ -1255,9 +924,340 @@ export function PlantillaPicker({
         )}
        </div>
       </div>
+
+      <p className="text-xs text-slate-400">
+        Haz clic y arrastra sobre un área vacía para dibujar una caja nueva
+        para el campo activo. Haz clic sobre una caja ya dibujada para
+        seleccionarla — luego arrástrala para moverla, o sus esquinas para
+        redimensionarla. Con una caja seleccionada, Suprimir/Retroceso la
+        elimina; clic derecho abre copiar/cortar/pegar/eliminar.
+      </p>
       </div>
 
-      <div className="sticky top-4 w-[420px] flex-shrink-0 rounded-lg border border-slate-200 bg-slate-50 p-4">
+      <div className="sticky top-4 flex w-[400px] flex-shrink-0 flex-col gap-4">
+
+      <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <p className="mb-2 text-sm font-semibold text-slate-800">Tipografía</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            id="fuente-picker"
+            value={fuente}
+            onChange={(e) => setFuente(e.target.value as FuenteId)}
+            className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          >
+            {FUENTES.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {fuente === "custom" && (
+          <div className="mt-3 flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <label htmlFor="fuente-url" className="text-xs font-medium text-slate-700">
+                URL de la fuente
+              </label>
+              <a
+                href="https://fonts.google.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-medium text-[#0d1b42] hover:underline"
+              >
+                Buscar en fonts.google.com ↗
+              </a>
+            </div>
+            <div className="relative">
+              <input
+                id="fuente-url"
+                type="text"
+                value={fuenteCustomUrl}
+                onChange={(e) => setFuenteCustomUrl(e.target.value)}
+                placeholder=".ttf directo o link css2 de Google Fonts"
+                className="w-full rounded-lg border border-slate-300 py-1.5 pl-3 pr-9 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+              />
+              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+                {estadoFuenteUrl === "cargando" && (
+                  <span
+                    title="Comprobando..."
+                    className="block h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-[#0d1b42]"
+                  />
+                )}
+                {estadoFuenteUrl === "ok" && (
+                  <span title="Fuente cargada correctamente" className="text-base font-bold text-emerald-600">
+                    ✓
+                  </span>
+                )}
+                {estadoFuenteUrl === "error" && (
+                  <span title={errorFuenteUrl ?? "No se pudo cargar"} className="text-base font-bold text-red-600">
+                    ✗
+                  </span>
+                )}
+              </span>
+            </div>
+            {estadoFuenteUrl === "error" && errorFuenteUrl ? (
+              <p className="text-xs text-red-600">{errorFuenteUrl}</p>
+            ) : (
+              <p className="text-xs text-slate-400">
+                Un <code>.ttf</code> directo, o el link &quot;Get embed
+                code&quot; de Google Fonts (una sola familia por link). Se
+                descarga una vez por lote, no por diploma.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <p className="mb-2 text-sm font-semibold text-slate-800">Cajas</p>
+        <div className="flex flex-wrap items-center gap-1.5">
+        {CAMPOS.filter((campo) => cajas[campo]).map((campo) => (
+          <span
+            key={campo}
+            className="inline-flex items-center overflow-hidden rounded-full border text-xs font-medium"
+            style={{
+              borderColor: CAMPO_COLOR[campo],
+              color: campoActivo === campo ? "#fff" : CAMPO_COLOR[campo],
+              backgroundColor: campoActivo === campo ? CAMPO_COLOR[campo] : "transparent",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setCampoActivo(campo);
+                setCampoSeleccionado(campo);
+              }}
+              className="px-2.5 py-1"
+            >
+              {CAMPO_LABEL[campo]}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                quitarItem(campo);
+                if (campoSeleccionado === campo) setCampoSeleccionado(null);
+              }}
+              title={`Quitar ${CAMPO_LABEL[campo]}`}
+              className="px-1.5 py-1 opacity-70 hover:opacity-100"
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        {cajasTexto.map((c) => (
+          <span
+            key={c.id}
+            className="inline-flex items-center overflow-hidden rounded-full border text-xs font-medium"
+            style={{
+              borderColor: COLOR_TEXTO_LIBRE,
+              color: campoActivo === c.id ? "#fff" : COLOR_TEXTO_LIBRE,
+              backgroundColor: campoActivo === c.id ? COLOR_TEXTO_LIBRE : "transparent",
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setCampoActivo(c.id);
+                setCampoSeleccionado(c.id);
+              }}
+              className="px-2.5 py-1"
+            >
+              {etiquetaDe(c.id)}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                quitarItem(c.id);
+                if (campoSeleccionado === c.id) setCampoSeleccionado(null);
+              }}
+              title="Quitar esta caja de texto"
+              className="px-1.5 py-1 opacity-70 hover:opacity-100"
+            >
+              ×
+            </button>
+          </span>
+        ))}
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuAgregarAbierto((v) => !v);
+            }}
+            title="Agregar caja"
+            className="flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-slate-400 text-sm font-bold text-slate-500 transition hover:bg-slate-100"
+          >
+            +
+          </button>
+          {menuAgregarAbierto && (
+            <div
+              className="absolute left-0 top-7 z-20 w-56 rounded-lg border border-slate-200 bg-white py-1 text-sm shadow-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {CAMPOS.filter((campo) => !cajas[campo]).map((campo) => (
+                <button
+                  key={campo}
+                  type="button"
+                  onClick={() => {
+                    agregarCampoFijo(campo);
+                    setMenuAgregarAbierto(false);
+                  }}
+                  className="block w-full px-3 py-1.5 text-left text-slate-700 hover:bg-slate-100"
+                >
+                  {CAMPO_LABEL[campo]}
+                </button>
+              ))}
+              {CAMPOS.every((campo) => cajas[campo]) && (
+                <p className="px-3 py-1.5 text-xs text-slate-400">Ya agregaste los 4 campos fijos.</p>
+              )}
+              <div className="my-1 border-t border-slate-100" />
+              <button
+                type="button"
+                onClick={() => {
+                  agregarCajaTexto();
+                  setMenuAgregarAbierto(false);
+                }}
+                className="block w-full px-3 py-1.5 text-left hover:bg-slate-100"
+                style={{ color: COLOR_TEXTO_LIBRE }}
+              >
+                + Caja de texto personalizada
+              </button>
+            </div>
+          )}
+        </div>
+        </div>
+      </div>
+
+      {activaEsTextoLibre && (
+        <label className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-white p-4">
+          <span className="text-sm font-semibold text-slate-800">Texto de esta caja</span>
+          <input
+            type="text"
+            value={cajasTexto.find((c) => c.id === campoActivo)?.texto ?? ""}
+            onChange={(e) => cambiarTextoLibre(campoActivo, e.target.value)}
+            placeholder="Ej. Lic. María Ruiz — Directora General"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+          />
+        </label>
+      )}
+
+      {campoActivo !== "qr" && cajaActivaActual && (
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-slate-200 bg-white p-4">
+        <div className="col-span-2 flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium text-slate-700">Alineación:</p>
+          {(["izquierda", "centro", "derecha", "justificado"] as Alineacion[]).map((a) => {
+            const actual = (cajaActivaActual.alineacion ?? "centro") === a;
+            return (
+              <button
+                key={a}
+                type="button"
+                onClick={() => cambiarAlineacion(a)}
+                title={ALINEACION_TOOLTIP[a]}
+                className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                  actual
+                    ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                <IconoAlineacion tipo={a} />
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="tamano-fuente" className="text-sm font-medium text-slate-700">
+            Tamaño
+          </label>
+          <div className="flex items-center gap-1.5">
+            <input
+              id="tamano-fuente"
+              type="number"
+              min={6}
+              max={72}
+              placeholder="auto"
+              value={cajaActivaActual.tamanoFuente ?? ""}
+              onChange={(e) => cambiarTamanoFuente(e.target.value)}
+              className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-xs text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+            />
+            <span className="text-xs text-slate-400">pt</span>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium text-slate-700" title="Solo cambia cómo se ve impreso, no el dato guardado.">
+            Texto
+          </p>
+          <div className="flex flex-wrap items-center gap-1">
+          {(["normal", "todo_mayusculas", "todo_minusculas", "capitalizado"] as Mayusculas[]).map((m) => {
+            const actual = (cajaActivaActual.mayusculas ?? "normal") === m;
+            return (
+              <button
+                key={m}
+                type="button"
+                onClick={() => cambiarMayusculas(m)}
+                title={MAYUSCULAS_TOOLTIP[m]}
+                className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm font-bold transition ${
+                  actual
+                    ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                    : "border-slate-300 text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {MAYUSCULAS_LETRA[m]}
+              </button>
+            );
+          })}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-medium text-slate-700" title="Se pueden combinar entre sí y con lo de arriba.">
+            Estilo
+          </p>
+          <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => alternarEstilo("negrita")}
+            title="Negrita"
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm font-bold transition ${
+              cajaActivaActual.negrita
+                ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                : "border-slate-300 text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            N
+          </button>
+          <button
+            type="button"
+            onClick={() => alternarEstilo("cursiva")}
+            title="Cursiva"
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm italic transition ${
+              cajaActivaActual.cursiva
+                ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                : "border-slate-300 text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            K
+          </button>
+          <button
+            type="button"
+            onClick={() => alternarEstilo("subrayado")}
+            title="Subrayado"
+            className={`flex h-7 w-7 items-center justify-center rounded-lg border text-sm underline transition ${
+              cajaActivaActual.subrayado
+                ? "border-[#0d1b42] bg-[#0d1b42] text-white"
+                : "border-slate-300 text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            S
+          </button>
+          </div>
+        </div>
+        </div>
+      )}
+
+      <div className="sticky top-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
         <p className="text-sm font-semibold text-slate-800">
           Vista previa con un participante real
         </p>
@@ -1268,7 +1268,7 @@ export function PlantillaPicker({
           </p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col gap-2">
               {cursosDisponibles.length > 1 && (
                 <select
                   value={idCursoPreview ?? ""}
@@ -1286,7 +1286,7 @@ export function PlantillaPicker({
                 value={idParticipantePreview ?? ""}
                 onChange={(e) => setIdParticipantePreview(Number(e.target.value))}
                 disabled={cargandoParticipantes || participantesPreview.length === 0}
-                className="min-w-[220px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20 disabled:cursor-not-allowed disabled:bg-slate-100"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20 disabled:cursor-not-allowed disabled:bg-slate-100"
               >
                 {cargandoParticipantes && <option>Cargando…</option>}
                 {!cargandoParticipantes && participantesPreview.length === 0 && (
@@ -1298,26 +1298,28 @@ export function PlantillaPicker({
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                disabled={actualizandoPreview || idParticipantePreview == null}
-                onClick={actualizarVistaPreviaParticipante}
-                className="rounded-lg bg-[#0d1b42] px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {actualizandoPreview ? "Generando…" : "Actualizar vista previa"}
-              </button>
-              {previewUrl && (
-                <a
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-medium text-[#0d1b42] hover:underline"
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={actualizandoPreview || idParticipantePreview == null}
+                  onClick={actualizarVistaPreviaParticipante}
+                  className="rounded-lg bg-[#0d1b42] px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Abrir en pestaña nueva ↗
-                </a>
-              )}
+                  {actualizandoPreview ? "Generando…" : "Actualizar vista previa"}
+                </button>
+                {previewUrl && (
+                  <a
+                    href={previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-medium text-[#0d1b42] hover:underline"
+                  >
+                    Abrir en pestaña nueva ↗
+                  </a>
+                )}
+              </div>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="mt-2 text-xs text-slate-400">
               Guarda las cajas actuales y arma el PDF real de la persona
               elegida (sin crear ningún diploma todavía) — así puedes
               ajustar posiciones y volver a revisar cuantas veces quieras.
@@ -1326,15 +1328,16 @@ export function PlantillaPicker({
               <iframe
                 src={previewUrl}
                 title="Vista previa del diploma"
-                className="h-[600px] w-full rounded-lg border border-slate-300 bg-white"
+                className="mt-2 h-[600px] w-full rounded-lg border border-slate-300 bg-white"
               />
             ) : (
-              <div className="flex h-24 items-center justify-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-400">
+              <div className="mt-2 flex h-24 items-center justify-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-400">
                 Aún no has generado una vista previa.
               </div>
             )}
           </>
         )}
+      </div>
       </div>
       </div>
 

@@ -6,12 +6,13 @@
  * navegador (Turbopack falla el build si un client component termina
  * importando, aunque sea indirectamente, un módulo con `node:fs`).
  */
-export type FuenteId = "helvetica" | "times_roman" | "eb_garamond" | "montserrat" | "custom";
+export type FuenteId = "helvetica" | "times_roman" | "eb_garamond" | "montserrat" | "jost" | "custom";
 
 export const FUENTES: { id: FuenteId; label: string }[] = [
   { id: "eb_garamond", label: "EB Garamond (serif elegante)" },
   { id: "times_roman", label: "Times New Roman (serif clásica)" },
   { id: "helvetica", label: "Helvetica (sans genérica)" },
   { id: "montserrat", label: "Montserrat (sans moderna)" },
+  { id: "jost", label: "Jost (geométrica moderna)" },
   { id: "custom", label: "Personalizada (Google Fonts)" },
 ];
