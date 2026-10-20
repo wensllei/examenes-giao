@@ -213,7 +213,6 @@ export function PlantillaPicker({
   const [clipboard, setClipboard] = useState<Clipboard | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; campo: string } | null>(null);
   const [menuAgregarAbierto, setMenuAgregarAbierto] = useState(false);
-  const [pestanaIzquierda, setPestanaIzquierda] = useState<"editar" | "previsualizar">("editar");
   const [cajaTemporalPx, setCajaTemporalPx] = useState<CajaPx | null>(null);
   // Espejo del arrastre actual, SOLO con lo que el render necesita (campo/
   // modo/esquina) — arrastreRef sigue siendo la fuente de verdad para los
@@ -739,33 +738,6 @@ export function PlantillaPicker({
       <div className="flex items-start gap-6">
       <div className="flex min-w-0 flex-1 flex-col gap-4">
 
-      <div className="flex gap-1 self-start rounded-lg border border-slate-200 bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => setPestanaIzquierda("editar")}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-            pestanaIzquierda === "editar"
-              ? "bg-white text-[#0d1b42] shadow-sm"
-              : "text-slate-500 hover:text-slate-700"
-          }`}
-        >
-          Editar diploma
-        </button>
-        <button
-          type="button"
-          onClick={() => setPestanaIzquierda("previsualizar")}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-            pestanaIzquierda === "previsualizar"
-              ? "bg-white text-[#0d1b42] shadow-sm"
-              : "text-slate-500 hover:text-slate-700"
-          }`}
-        >
-          Vista previa
-        </button>
-      </div>
-
-      {pestanaIzquierda === "editar" && (
-      <>
       {!cargando && !errorCarga && (
         <div className="flex items-center gap-2 self-start">
           <button
@@ -960,88 +932,6 @@ export function PlantillaPicker({
         redimensionarla. Con una caja seleccionada, Suprimir/Retroceso la
         elimina; clic derecho abre copiar/cortar/pegar/eliminar.
       </p>
-      </>
-      )}
-
-      {pestanaIzquierda === "previsualizar" && (
-        <div className="flex flex-col gap-3">
-          {cursosDisponibles.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              Ningún curso usa todavía esta plantilla — asígnala a un curso
-              con participantes ya cargados para poder previsualizar con
-              datos reales.
-            </p>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                {cursosDisponibles.length > 1 && (
-                  <select
-                    value={idCursoPreview ?? ""}
-                    onChange={(e) => setIdCursoPreview(Number(e.target.value))}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
-                  >
-                    {cursosDisponibles.map((c) => (
-                      <option key={c.id_curso} value={c.id_curso}>
-                        {c.titulo}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <select
-                  value={idParticipantePreview ?? ""}
-                  onChange={(e) => setIdParticipantePreview(Number(e.target.value))}
-                  disabled={cargandoParticipantes || participantesPreview.length === 0}
-                  className="min-w-[220px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20 disabled:cursor-not-allowed disabled:bg-slate-100"
-                >
-                  {cargandoParticipantes && <option>Cargando…</option>}
-                  {!cargandoParticipantes && participantesPreview.length === 0 && (
-                    <option>Este curso no tiene participantes todavía</option>
-                  )}
-                  {participantesPreview.map((p) => (
-                    <option key={p.id_participante} value={p.id_participante}>
-                      {p.nombre}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={actualizandoPreview || idParticipantePreview == null}
-                  onClick={actualizarVistaPreviaParticipante}
-                  className="rounded-lg bg-[#0d1b42] px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {actualizandoPreview ? "Generando…" : "Actualizar vista previa"}
-                </button>
-                {previewUrl && (
-                  <a
-                    href={previewUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs font-medium text-[#0d1b42] hover:underline"
-                  >
-                    Abrir en pestaña nueva ↗
-                  </a>
-                )}
-              </div>
-              <p className="text-xs text-slate-400">
-                Guarda las cajas actuales y arma el PDF real de la persona
-                elegida (sin crear ningún diploma todavía) — así puedes
-                ajustar posiciones y volver a revisar cuantas veces quieras.
-              </p>
-              {previewUrl ? (
-                <iframe
-                  src={previewUrl}
-                  title="Vista previa del diploma"
-                  className="h-[75vh] w-full rounded-lg border border-slate-300 bg-white"
-                />
-              ) : (
-                <div className="flex h-96 items-center justify-center rounded-lg border border-dashed border-slate-300 text-sm text-slate-400">
-                  Aún no has generado una vista previa.
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
       </div>
 
       <div className="sticky top-4 flex w-[400px] flex-shrink-0 flex-col gap-4">
@@ -1367,6 +1257,87 @@ export function PlantillaPicker({
         </div>
       )}
 
+      <div className="sticky top-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <p className="text-sm font-semibold text-slate-800">
+          Vista previa con un participante real
+        </p>
+        {cursosDisponibles.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            Ningún curso usa todavía esta plantilla — asígnala a un curso con
+            participantes ya cargados para poder previsualizar con datos reales.
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-col gap-2">
+              {cursosDisponibles.length > 1 && (
+                <select
+                  value={idCursoPreview ?? ""}
+                  onChange={(e) => setIdCursoPreview(Number(e.target.value))}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20"
+                >
+                  {cursosDisponibles.map((c) => (
+                    <option key={c.id_curso} value={c.id_curso}>
+                      {c.titulo}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <select
+                value={idParticipantePreview ?? ""}
+                onChange={(e) => setIdParticipantePreview(Number(e.target.value))}
+                disabled={cargandoParticipantes || participantesPreview.length === 0}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 outline-none transition focus:border-[#0d1b42] focus:ring-2 focus:ring-[#0d1b42]/20 disabled:cursor-not-allowed disabled:bg-slate-100"
+              >
+                {cargandoParticipantes && <option>Cargando…</option>}
+                {!cargandoParticipantes && participantesPreview.length === 0 && (
+                  <option>Este curso no tiene participantes todavía</option>
+                )}
+                {participantesPreview.map((p) => (
+                  <option key={p.id_participante} value={p.id_participante}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={actualizandoPreview || idParticipantePreview == null}
+                  onClick={actualizarVistaPreviaParticipante}
+                  className="rounded-lg bg-[#0d1b42] px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-[#16295e] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {actualizandoPreview ? "Generando…" : "Actualizar vista previa"}
+                </button>
+                {previewUrl && (
+                  <a
+                    href={previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-medium text-[#0d1b42] hover:underline"
+                  >
+                    Abrir en pestaña nueva ↗
+                  </a>
+                )}
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-slate-400">
+              Guarda las cajas actuales y arma el PDF real de la persona
+              elegida (sin crear ningún diploma todavía) — así puedes
+              ajustar posiciones y volver a revisar cuantas veces quieras.
+            </p>
+            {previewUrl ? (
+              <iframe
+                src={previewUrl}
+                title="Vista previa del diploma"
+                className="mt-2 h-[600px] w-full rounded-lg border border-slate-300 bg-white"
+              />
+            ) : (
+              <div className="mt-2 flex h-24 items-center justify-center rounded-lg border border-dashed border-slate-300 text-xs text-slate-400">
+                Aún no has generado una vista previa.
+              </div>
+            )}
+          </>
+        )}
+      </div>
       </div>
       </div>
 
