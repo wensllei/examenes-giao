@@ -88,6 +88,99 @@ export type Database = {
         }
         Relationships: []
       }
+      casaruiz_admins: {
+        Row: {
+          activo: boolean
+          created_at: string
+          id_admin: number
+          nombre: string
+          password_hash: string
+          updated_at: string
+          usuario: string
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          id_admin?: never
+          nombre: string
+          password_hash: string
+          updated_at?: string
+          usuario: string
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          id_admin?: never
+          nombre?: string
+          password_hash?: string
+          updated_at?: string
+          usuario?: string
+        }
+        Relationships: []
+      }
+      casaruiz_config: {
+        Row: {
+          completar_requiere_guia: boolean
+          completar_requiere_password: boolean
+          id: number
+          unidades_activas: string[]
+          updated_at: string
+        }
+        Insert: {
+          completar_requiere_guia?: boolean
+          completar_requiere_password?: boolean
+          id?: number
+          unidades_activas?: string[]
+          updated_at?: string
+        }
+        Update: {
+          completar_requiere_guia?: boolean
+          completar_requiere_password?: boolean
+          id?: number
+          unidades_activas?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      casaruiz_pedidos: {
+        Row: {
+          contacto: string
+          created_at: string
+          estado: string
+          guia_despacho: string | null
+          id_pedido: number
+          items: Json
+          negocio: string
+          nota: string | null
+          telefono: string
+          updated_at: string
+        }
+        Insert: {
+          contacto: string
+          created_at?: string
+          estado?: string
+          guia_despacho?: string | null
+          id_pedido?: never
+          items: Json
+          negocio: string
+          nota?: string | null
+          telefono: string
+          updated_at?: string
+        }
+        Update: {
+          contacto?: string
+          created_at?: string
+          estado?: string
+          guia_despacho?: string | null
+          id_pedido?: never
+          items?: Json
+          negocio?: string
+          nota?: string | null
+          telefono?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       casaruiz_productos: {
         Row: {
           activo: boolean
@@ -97,7 +190,7 @@ export type Database = {
           created_at: string
           en_promocion: boolean
           id_producto: number
-          imagen_url: string | null
+          imagenes: string[]
           nombre: string
           peso: string | null
           precio: number
@@ -114,7 +207,7 @@ export type Database = {
           created_at?: string
           en_promocion?: boolean
           id_producto?: never
-          imagen_url?: string | null
+          imagenes?: string[]
           nombre: string
           peso?: string | null
           precio: number
@@ -131,7 +224,7 @@ export type Database = {
           created_at?: string
           en_promocion?: boolean
           id_producto?: never
-          imagen_url?: string | null
+          imagenes?: string[]
           nombre?: string
           peso?: string | null
           precio?: number

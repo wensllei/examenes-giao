@@ -1,32 +1,58 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FilaProducto } from "./fila-producto";
 import type { Producto } from "@/lib/casaruiz/productos";
 
-export function ProductosTabla({ productos }: { productos: Producto[] }) {
-  const [busqueda, setBusqueda] = useState("");
-  const [categoria, setCategoria] = useState("todas");
-  const [clasificacion, setClasificacion] = useState("todas");
+export function ProductosTabla({
+  productos,
+  categorias,
+  clasificaciones,
+  pagina,
+  totalPaginas,
+  busqueda,
+  categoriaActual,
+  clasificacionActual,
+}: {
+  productos: Producto[];
+  categorias: string[];
+  clasificaciones: string[];
+  pagina: number;
+  totalPaginas: number;
+  busqueda: string;
+  categoriaActual: string;
+  clasificacionActual: string;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [valorBusqueda, setValorBusqueda] = useState(busqueda);
 
-  const categorias = useMemo(
-    () => Array.from(new Set(productos.map((p) => p.categoria))).sort(),
-    [productos]
-  );
-  const clasificaciones = useMemo(() => {
-    const base = categoria === "todas" ? productos : productos.filter((p) => p.categoria === categoria);
-    return Array.from(new Set(base.map((p) => p.clasificacion))).sort();
-  }, [productos, categoria]);
+  function navegar(cambios: Record<string, string>, reiniciarPagina = true) {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [clave, valor] of Object.entries(cambios)) {
+      if (!valor || valor === "todas") params.delete(clave);
+      else params.set(clave, valor);
+    }
+    if (reiniciarPagina) params.delete("pagina");
+    router.push(`${pathname}?${params.toString()}`);
+  }
 
-  const filtrados = useMemo(() => {
-    const q = busqueda.trim().toLowerCase();
-    return productos.filter((p) => {
-      if (categoria !== "todas" && p.categoria !== categoria) return false;
-      if (clasificacion !== "todas" && p.clasificacion !== clasificacion) return false;
-      if (q && !p.nombre.toLowerCase().includes(q) && !p.sku.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [productos, busqueda, categoria, clasificacion]);
+  // Debounce: navega 400ms después de dejar de teclear, no en cada tecla.
+  useEffect(() => {
+    if (valorBusqueda === busqueda) return;
+    const id = setTimeout(() => navegar({ q: valorBusqueda }), 400);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valorBusqueda]);
+
+  function irAPagina(nueva: number) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nueva <= 1) params.delete("pagina");
+    else params.set("pagina", String(nueva));
+    router.push(`${pathname}?${params.toString()}`);
+  }
 
   return (
     <div>
@@ -35,17 +61,14 @@ export function ProductosTabla({ productos }: { productos: Producto[] }) {
           type="search"
           className="input"
           placeholder="Buscar por nombre o SKU…"
-          value={busqueda}
-          onChange={(e) => setBusqueda(e.target.value)}
+          value={valorBusqueda}
+          onChange={(e) => setValorBusqueda(e.target.value)}
           aria-label="Buscar producto"
         />
         <select
           className="input sm:w-48"
-          value={categoria}
-          onChange={(e) => {
-            setCategoria(e.target.value);
-            setClasificacion("todas");
-          }}
+          value={categoriaActual}
+          onChange={(e) => navegar({ categoria: e.target.value, clasificacion: "" })}
           aria-label="Filtrar por categoría"
         >
           <option value="todas">Todas las categorías</option>
@@ -57,8 +80,8 @@ export function ProductosTabla({ productos }: { productos: Producto[] }) {
         </select>
         <select
           className="input sm:w-48"
-          value={clasificacion}
-          onChange={(e) => setClasificacion(e.target.value)}
+          value={clasificacionActual}
+          onChange={(e) => navegar({ clasificacion: e.target.value })}
           aria-label="Filtrar por clasificación"
         >
           <option value="todas">Todas las clasificaciones</option>
@@ -83,19 +106,43 @@ export function ProductosTabla({ productos }: { productos: Producto[] }) {
             </tr>
           </thead>
           <tbody>
-            {filtrados.map((p) => (
+            {productos.map((p) => (
               <FilaProducto key={p.id_producto} producto={p} />
             ))}
-            {filtrados.length === 0 && (
+            {productos.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center" style={{ color: "hsl(var(--muted-foreground))" }}>
-                  {productos.length === 0 ? "Aún no hay productos." : "No encontramos productos con esos filtros."}
+                  No encontramos productos con esos filtros.
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+
+      {totalPaginas > 1 && (
+        <div className="mt-4 flex items-center justify-between">
+          <button
+            type="button"
+            className="btn btn-outline"
+            disabled={pagina <= 1}
+            onClick={() => irAPagina(pagina - 1)}
+          >
+            ← Anterior
+          </button>
+          <span className="text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
+            Página {pagina} de {totalPaginas}
+          </span>
+          <button
+            type="button"
+            className="btn btn-outline"
+            disabled={pagina >= totalPaginas}
+            onClick={() => irAPagina(pagina + 1)}
+          >
+            Siguiente →
+          </button>
+        </div>
+      )}
     </div>
   );
 }

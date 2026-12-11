@@ -20,6 +20,8 @@ type PeticionPrompt = {
   tipo: "prompt";
   mensaje: string;
   valorInicial: string;
+  /** "password" enmascara el input — para pedir una contraseña de confirmación, ej. antes de completar un pedido. */
+  tipoInput: "text" | "password";
   resolver: (valor: string | null) => void;
 };
 
@@ -28,7 +30,7 @@ type Peticion = PeticionConfirmar | PeticionPrompt;
 type ConfirmDialogContextValue = {
   peticion: Peticion | null;
   confirmar: (mensaje: string, opciones?: ConfirmOpciones) => Promise<boolean>;
-  pedirTexto: (mensaje: string, valorInicial?: string) => Promise<string | null>;
+  pedirTexto: (mensaje: string, valorInicial?: string, tipoInput?: "text" | "password") => Promise<string | null>;
   resolverConfirm: (valor: boolean) => void;
   resolverPrompt: (valor: string | null) => void;
 };
@@ -51,9 +53,9 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
     });
   }, []);
 
-  const pedirTexto = useCallback((mensaje: string, valorInicial = "") => {
+  const pedirTexto = useCallback((mensaje: string, valorInicial = "", tipoInput: "text" | "password" = "text") => {
     return new Promise<string | null>((resolve) => {
-      setPeticion({ tipo: "prompt", mensaje, valorInicial, resolver: resolve });
+      setPeticion({ tipo: "prompt", mensaje, valorInicial, tipoInput, resolver: resolve });
     });
   }, []);
 

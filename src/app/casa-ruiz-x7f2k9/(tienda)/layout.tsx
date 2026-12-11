@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { CarritoProvider } from "./carrito-context";
-import { CarritoIndicador } from "./carrito-indicador";
-import { CarritoPanel } from "./carrito-panel";
+import { OrdenProvider } from "./orden-context";
+import { OrdenIndicador } from "./orden-indicador";
+import { OrdenPanel } from "./orden-panel";
 import { ThemeToggle } from "../theme-root";
 
 const WHATSAPP_NUMERO = "18136598616";
@@ -9,7 +9,7 @@ const WHATSAPP_MENSAJE = encodeURIComponent("Hola, quisiera hacer un pedido en C
 
 export default function TiendaLayout({ children }: { children: React.ReactNode }) {
   return (
-    <CarritoProvider>
+    <OrdenProvider>
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 z-30 border-b" style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--background) / 0.92)", backdropFilter: "blur(6px)" }}>
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
@@ -30,7 +30,7 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
               <Link href="/casa-ruiz-x7f2k9" className="hidden text-sm font-semibold hover:opacity-70 sm:inline">
                 Catálogo
               </Link>
-              <CarritoIndicador />
+              <OrdenIndicador />
               <ThemeToggle />
             </nav>
           </div>
@@ -84,8 +84,8 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
           WhatsApp
         </a>
 
-        <CarritoPanel />
+        <OrdenPanel />
       </div>
-    </CarritoProvider>
+    </OrdenProvider>
   );
 }

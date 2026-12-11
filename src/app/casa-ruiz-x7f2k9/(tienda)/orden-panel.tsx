@@ -1,23 +1,46 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useCarrito } from "./carrito-context";
-import { formatoPrecio } from "@/lib/casaruiz/productos";
+import { useOrden, type ItemOrden } from "./orden-context";
+import { palabraUnidadVenta } from "@/lib/casaruiz/productos";
+import type { ItemPedido } from "@/lib/casaruiz/pedidos";
+import { crearPedido } from "./pedido-actions";
 
-type EstadoCheckout = "carrito" | "pago" | "confirmado";
+const WHATSAPP_PEDIDOS = "18133656290";
 
-export function CarritoPanel() {
-  const { items, cambiarCantidad, quitar, vaciar, totalPrecio, abierto, cerrarCarrito } = useCarrito();
-  const [estado, setEstado] = useState<EstadoCheckout>("carrito");
-  const [procesando, setProcesando] = useState(false);
-  const [folio, setFolio] = useState("");
+type Paso = "orden" | "datos" | "confirmado";
 
-  // Cerrar (por la X, el fondo o Escape) siempre vuelve a mostrar el
-  // carrito la próxima vez que se abra — el reinicio vive en el propio
-  // gesto de cerrar, no sincronizado desde `abierto` en un efecto aparte.
+type DatosCliente = { contacto: string; negocio: string; telefono: string; nota: string };
+
+function construirMensajeWhatsapp(items: ItemOrden[], datos: DatosCliente) {
+  const lineas = items.map(
+    (it) => `• ${it.cantidad} ${palabraUnidadVenta(it.unidadVenta, it.cantidad)} · ${it.nombre} (${it.sku})`
+  );
+
+  const partes = [
+    "Pedido Casa Ruiz",
+    "",
+    `Contacto: ${datos.contacto}`,
+    `Negocio: ${datos.negocio}`,
+    `Teléfono: ${datos.telefono}`,
+  ];
+  if (datos.nota.trim()) partes.push(`Nota: ${datos.nota.trim()}`);
+  partes.push("", "Productos:", ...lineas);
+
+  return partes.join("\n");
+}
+
+export function OrdenPanel() {
+  const { items, cambiarCantidad, quitar, vaciar, abierto, cerrarOrden } = useOrden();
+  const [paso, setPaso] = useState<Paso>("orden");
+  const [enlaceWhatsapp, setEnlaceWhatsapp] = useState("");
+
+  // Cerrar (por la X, el fondo o Escape) siempre vuelve a mostrar la orden
+  // la próxima vez que se abra — el reinicio vive en el propio gesto de
+  // cerrar, no sincronizado desde `abierto` en un efecto aparte.
   function cerrarYReiniciar() {
-    cerrarCarrito();
-    setTimeout(() => setEstado("carrito"), 300);
+    cerrarOrden();
+    setTimeout(() => setPaso("orden"), 300);
   }
 
   useEffect(() => {
@@ -29,17 +52,37 @@ export function CarritoPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abierto]);
 
-  function confirmarPago(e: React.FormEvent) {
+  function enviarPedido(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setProcesando(true);
-    // Pasarela simulada — no procesa ningún cargo real.
-    setTimeout(() => {
-      const nuevoFolio = `CR-${Date.now().toString(36).toUpperCase()}`;
-      setFolio(nuevoFolio);
-      setEstado("confirmado");
-      setProcesando(false);
-      vaciar();
-    }, 1200);
+    const formData = new FormData(e.currentTarget);
+    const datos: DatosCliente = {
+      contacto: String(formData.get("contacto") ?? "").trim(),
+      negocio: String(formData.get("negocio") ?? "").trim(),
+      telefono: String(formData.get("telefono") ?? "").trim(),
+      nota: String(formData.get("nota") ?? ""),
+    };
+
+    const mensaje = construirMensajeWhatsapp(items, datos);
+    const href = `https://wa.me/${WHATSAPP_PEDIDOS}?text=${encodeURIComponent(mensaje)}`;
+    setEnlaceWhatsapp(href);
+    // Abrir en el mismo gesto del submit — así el navegador no lo trata
+    // como popup bloqueado. Guardar el pedido en el historial del admin no
+    // se espera (fire-and-forget): si se await-eara aquí, window.open ya no
+    // estaría en el mismo gesto síncrono del clic y el navegador podría
+    // bloquearlo como popup.
+    window.open(href, "_blank", "noopener,noreferrer");
+
+    const itemsPedido: ItemPedido[] = items.map((it) => ({
+      idProducto: it.idProducto,
+      sku: it.sku,
+      nombre: it.nombre,
+      unidadVenta: it.unidadVenta,
+      cantidad: it.cantidad,
+    }));
+    crearPedido(datos, itemsPedido).catch((err) => console.error("[crearPedido]", err));
+
+    setPaso("confirmado");
+    vaciar();
   }
 
   return (
@@ -54,24 +97,24 @@ export function CarritoPanel() {
         style={{ background: "hsl(var(--card))", color: "hsl(var(--card-foreground))" }}
         role="dialog"
         aria-modal="true"
-        aria-label="Carrito de pedido"
+        aria-label="Tu orden"
       >
         <div className="flex items-center justify-between border-b p-4" style={{ borderColor: "hsl(var(--border))" }}>
           <h2 className="font-display text-lg font-bold">
-            {estado === "confirmado" ? "Pedido confirmado" : estado === "pago" ? "Pago simulado" : "Tu carrito"}
+            {paso === "confirmado" ? "Pedido enviado" : paso === "datos" ? "Tus datos" : "Tu orden"}
           </h2>
           <button
             type="button"
             onClick={cerrarYReiniciar}
             className="btn btn-ghost h-8 w-8 p-0 text-lg"
-            aria-label="Cerrar carrito"
+            aria-label="Cerrar orden"
           >
             ×
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          {estado === "confirmado" ? (
+          {paso === "confirmado" ? (
             <div className="flex flex-col items-center gap-4 py-10 text-center">
               <div
                 className="flex h-14 w-14 items-center justify-center rounded-full"
@@ -82,21 +125,23 @@ export function CarritoPanel() {
                 </svg>
               </div>
               <p style={{ color: "hsl(var(--muted-foreground))" }}>
-                Tu folio de confirmación es <span className="font-mono-data font-bold">{folio}</span>.
-                Nos pondremos en contacto por WhatsApp para coordinar la entrega.
+                Abrimos WhatsApp con tu pedido listo para enviar. Si no se abrió, usa el botón de abajo.
               </p>
+              <a href={enlaceWhatsapp} target="_blank" rel="noopener noreferrer" className="btn btn-outline">
+                Abrir WhatsApp
+              </a>
               <button type="button" className="btn btn-primary" onClick={cerrarYReiniciar}>
-                Seguir comprando
+                Hacer otro pedido
               </button>
             </div>
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <p className="font-display text-lg font-bold">Tu carrito está vacío</p>
+              <p className="font-display text-lg font-bold">Tu orden está vacía</p>
               <p className="text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
                 Agrega productos desde el catálogo para armar tu pedido.
               </p>
             </div>
-          ) : estado === "carrito" ? (
+          ) : paso === "orden" ? (
             <ul className="flex flex-col gap-3">
               {items.map((it) => (
                 <li key={it.idProducto} className="card flex items-center gap-3 p-3">
@@ -109,7 +154,7 @@ export function CarritoPanel() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{it.nombre}</p>
                     <p className="font-mono-data text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-                      {it.sku} · {formatoPrecio(it.precio)}
+                      {it.sku} · {palabraUnidadVenta(it.unidadVenta, 1)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -117,7 +162,7 @@ export function CarritoPanel() {
                       type="button"
                       className="btn btn-outline h-7 w-7 p-0 text-sm"
                       onClick={() => cambiarCantidad(it.idProducto, it.cantidad - 1)}
-                      aria-label={`Quitar una unidad de ${it.nombre}`}
+                      aria-label={`Quitar una ${palabraUnidadVenta(it.unidadVenta, 1)} de ${it.nombre}`}
                     >
                       −
                     </button>
@@ -126,7 +171,7 @@ export function CarritoPanel() {
                       type="button"
                       className="btn btn-outline h-7 w-7 p-0 text-sm"
                       onClick={() => cambiarCantidad(it.idProducto, it.cantidad + 1)}
-                      aria-label={`Agregar una unidad de ${it.nombre}`}
+                      aria-label={`Agregar una ${palabraUnidadVenta(it.unidadVenta, 1)} de ${it.nombre}`}
                     >
                       +
                     </button>
@@ -143,37 +188,35 @@ export function CarritoPanel() {
               ))}
             </ul>
           ) : (
-            <form id="form-pago-carrito" onSubmit={confirmarPago} className="flex flex-col gap-4">
+            <form id="form-datos-orden" onSubmit={enviarPedido} className="flex flex-col gap-4">
               <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-                Esta es una simulación de pago — no se procesa ningún cargo real.
+                Con estos datos armamos el mensaje de WhatsApp para tu pedido.
               </p>
               <label className="flex flex-col gap-1 text-sm font-medium">
-                Nombre en la tarjeta
-                <input required className="input" placeholder="Como aparece en la tarjeta" />
+                Nombre o Persona de Contacto
+                <input name="contacto" required className="input" placeholder="Nombre completo" />
               </label>
               <label className="flex flex-col gap-1 text-sm font-medium">
-                Número de tarjeta
-                <input required className="input font-mono-data" placeholder="4242 4242 4242 4242" maxLength={19} />
+                Nombre del Negocio
+                <input name="negocio" required className="input" placeholder="Nombre de tu negocio" />
               </label>
-              <div className="grid grid-cols-2 gap-4">
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  Vencimiento
-                  <input required className="input font-mono-data" placeholder="MM/AA" maxLength={5} />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  CVV
-                  <input required className="input font-mono-data" placeholder="123" maxLength={4} />
-                </label>
-              </div>
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Número Telefónico
+                <input name="telefono" required type="tel" className="input font-mono-data" placeholder="813 555 0000" />
+              </label>
+              <label className="flex flex-col gap-1 text-sm font-medium">
+                Nota (opcional)
+                <textarea name="nota" className="input" rows={2} placeholder="Horario de entrega, referencias, etc." />
+              </label>
 
               <p className="mb-1 mt-2 text-sm font-semibold">Resumen</p>
               <ul className="flex flex-col gap-1 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
                 {items.map((it) => (
                   <li key={it.idProducto} className="flex justify-between">
-                    <span>
-                      {it.cantidad}× {it.nombre}
+                    <span>{it.nombre}</span>
+                    <span className="font-mono-data">
+                      {it.cantidad} {palabraUnidadVenta(it.unidadVenta, it.cantidad)}
                     </span>
-                    <span className="font-mono-data">{formatoPrecio(it.precio * it.cantidad)}</span>
                   </li>
                 ))}
               </ul>
@@ -181,23 +224,23 @@ export function CarritoPanel() {
           )}
         </div>
 
-        {items.length > 0 && estado !== "confirmado" && (
+        {items.length > 0 && paso !== "confirmado" && (
           <div className="border-t p-4" style={{ borderColor: "hsl(var(--border))" }}>
             <div className="mb-3 flex items-center justify-between text-sm">
-              <span style={{ color: "hsl(var(--muted-foreground))" }}>Total</span>
-              <span className="font-mono-data text-lg font-bold">{formatoPrecio(totalPrecio)}</span>
+              <span style={{ color: "hsl(var(--muted-foreground))" }}>Productos en tu orden</span>
+              <span className="font-mono-data text-lg font-bold">{items.length}</span>
             </div>
-            {estado === "carrito" ? (
-              <button type="button" className="btn btn-primary w-full" onClick={() => setEstado("pago")}>
-                Continuar al pago
+            {paso === "orden" ? (
+              <button type="button" className="btn btn-primary w-full" onClick={() => setPaso("datos")}>
+                Continuar
               </button>
             ) : (
               <div className="flex gap-3">
-                <button type="button" className="btn btn-outline" onClick={() => setEstado("carrito")}>
+                <button type="button" className="btn btn-outline" onClick={() => setPaso("orden")}>
                   Volver
                 </button>
-                <button type="submit" form="form-pago-carrito" className="btn btn-primary flex-1" disabled={procesando}>
-                  {procesando ? "Procesando…" : `Pagar ${formatoPrecio(totalPrecio)}`}
+                <button type="submit" form="form-datos-orden" className="btn btn-primary flex-1">
+                  Enviar pedido por WhatsApp
                 </button>
               </div>
             )}

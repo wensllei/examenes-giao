@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import type { Producto } from "@/lib/casaruiz/productos";
-import { formatoPrecio, sufijoUnidadVenta } from "@/lib/casaruiz/productos";
-import { useCarrito } from "./carrito-context";
+import { etiquetaUnidadVenta } from "@/lib/casaruiz/productos";
+import { useOrden } from "./orden-context";
 import { useToast } from "@/components/toast/toast-context";
 
 export function Catalogo({ productos }: { productos: Producto[] }) {
@@ -127,29 +127,30 @@ export function Catalogo({ productos }: { productos: Producto[] }) {
 }
 
 function TarjetaProducto({ producto }: { producto: Producto }) {
-  const { agregar } = useCarrito();
+  const { agregar } = useOrden();
   const { showToast } = useToast();
+  const portada = producto.imagenes[0] ?? null;
 
   function handleAgregar() {
     agregar({
       idProducto: producto.id_producto,
       sku: producto.sku,
       nombre: producto.nombre,
-      precio: producto.precio,
-      imagenUrl: producto.imagen_url,
+      unidadVenta: producto.unidad_venta,
+      imagenUrl: portada,
     });
-    // No se abre el carrito automáticamente: así se puede seguir agregando
+    // No se abre la orden automáticamente: así se puede seguir agregando
     // varios productos seguidos sin que el panel se interponga cada vez —
     // solo se actualiza el badge de cantidad y se confirma con un toast.
-    showToast("success", `${producto.nombre} agregado al carrito.`);
+    showToast("success", `${producto.nombre} agregado a tu orden.`);
   }
 
   return (
     <div className="card flex flex-col overflow-hidden">
       <div className="relative aspect-square w-full" style={{ background: "hsl(var(--muted))" }}>
-        {producto.imagen_url ? (
+        {portada ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={producto.imagen_url} alt={producto.nombre} className="h-full w-full object-cover" />
+          <img src={portada} alt={producto.nombre} className="h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
             Sin imagen
@@ -171,11 +172,8 @@ function TarjetaProducto({ producto }: { producto: Producto }) {
           </p>
         )}
         <div className="mt-auto flex items-center justify-between pt-2">
-          <span className="font-mono-data text-base font-bold" style={{ color: "hsl(var(--primary))" }}>
-            {formatoPrecio(producto.precio)}{" "}
-            <span className="text-xs font-normal" style={{ color: "hsl(var(--muted-foreground))" }}>
-              {sufijoUnidadVenta(producto.unidad_venta)}
-            </span>
+          <span className="badge" style={{ color: "hsl(var(--muted-foreground))" }}>
+            Se vende por {etiquetaUnidadVenta(producto.unidad_venta).toLowerCase()}
           </span>
           <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" onClick={handleAgregar}>
             Agregar

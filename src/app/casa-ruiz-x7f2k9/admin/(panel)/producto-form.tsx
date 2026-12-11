@@ -11,9 +11,11 @@ const initial: FormActionState = { error: null };
 
 export function ProductoForm({
   producto,
+  unidadesActivas,
   action,
 }: {
   producto?: Producto;
+  unidadesActivas: string[];
   action: (prevState: FormActionState, formData: FormData) => Promise<FormActionState>;
 }) {
   const [state, formAction, isPending] = useActionState(action, initial);
@@ -21,7 +23,16 @@ export function ProductoForm({
 
   const [categoria, setCategoria] = useState(producto?.categoria ?? CATEGORIAS_CASARUIZ[0]);
   const sugerencias = CLASIFICACIONES_CASARUIZ[categoria] ?? [];
-  const [unidadVenta, setUnidadVenta] = useState(producto?.unidad_venta ?? "unidad");
+  const [unidadVenta, setUnidadVenta] = useState(producto?.unidad_venta ?? "caja");
+  const [imagenesExistentes, setImagenesExistentes] = useState(producto?.imagenes ?? []);
+
+  // El <select> solo ofrece las unidades activas en Configuración — salvo
+  // que el producto ya tenga una unidad que haya quedado desactivada
+  // después: esa se mantiene seleccionable para no perder el valor actual
+  // al editar sin querer tocar este campo.
+  const opcionesUnidad = UNIDADES_VENTA.filter(
+    (u) => unidadesActivas.includes(u.valor) || u.valor === producto?.unidad_venta
+  );
 
   return (
     <form action={formAction} className="card flex flex-col gap-5 p-6" encType="multipart/form-data">
@@ -81,25 +92,25 @@ export function ProductoForm({
         </label>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Precio (USD)
-          <input
-            name="precio"
-            type="number"
-            step="0.01"
-            min="0"
-            defaultValue={producto?.precio}
-            required
-            className="input font-mono-data"
-            placeholder="3.99"
-          />
-        </label>
-        <label className="flex items-center gap-2 self-end pb-2 text-sm font-medium">
-          <input type="checkbox" name="en_promocion" defaultChecked={producto?.en_promocion} className="h-4 w-4" />
-          Activar promoción para este producto
-        </label>
-      </div>
+      <label className="flex flex-col gap-1 text-sm font-medium">
+        Precio (USD)
+        <input
+          name="precio"
+          type="number"
+          step="0.01"
+          min="0"
+          defaultValue={producto?.precio}
+          required
+          className="input font-mono-data"
+          placeholder="3.99"
+        />
+      </label>
+      {producto && (
+        <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
+          La promoción se activa/desactiva desde el botón en la tabla de productos, no desde este
+          formulario.
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <label className="flex flex-col gap-1 text-sm font-medium">
@@ -110,7 +121,7 @@ export function ProductoForm({
             value={unidadVenta}
             onChange={(e) => setUnidadVenta(e.target.value)}
           >
-            {UNIDADES_VENTA.map((u) => (
+            {opcionesUnidad.map((u) => (
               <option key={u.valor} value={u.valor}>
                 {u.etiqueta}
               </option>
@@ -141,14 +152,33 @@ export function ProductoForm({
         )}
       </div>
 
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Imagen {producto ? "(dejar vacío para conservar la actual)" : ""}
-        <input name="imagen" type="file" accept="image/*" className="input" />
-      </label>
-      {producto?.imagen_url && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={producto.imagen_url} alt={producto.nombre} className="h-24 w-24 rounded-md object-cover" />
-      )}
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">Fotos</p>
+        {imagenesExistentes.length > 0 && (
+          <div className="flex flex-wrap gap-3">
+            {imagenesExistentes.map((url) => (
+              <div key={url} className="relative h-20 w-20">
+                <input type="hidden" name="imagenes_existentes" value={url} />
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt={producto?.nombre ?? "Foto del producto"} className="h-full w-full rounded-md object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setImagenesExistentes((prev) => prev.filter((u) => u !== url))}
+                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
+                  style={{ background: "hsl(var(--destructive))", color: "hsl(var(--destructive-foreground))" }}
+                  aria-label="Quitar esta foto"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <input name="imagenes" type="file" accept="image/*" multiple className="input" />
+        <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
+          Puedes seleccionar varias a la vez — se agregan a las de arriba, no las reemplazan.
+        </p>
+      </div>
 
       {state.error && (
         <p className="text-sm font-medium" style={{ color: "hsl(var(--destructive))" }}>

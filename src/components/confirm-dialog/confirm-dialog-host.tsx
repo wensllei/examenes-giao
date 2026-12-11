@@ -40,7 +40,7 @@ export function ConfirmDialogHost() {
 
           {!esConfirm && (
             <input
-              type="text"
+              type={peticion.tipoInput}
               autoFocus
               value={valorPrompt}
               onChange={(e) => setValorPrompt(e.target.value)}

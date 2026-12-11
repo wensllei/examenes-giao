@@ -1,7 +1,8 @@
 # Casa Ruiz — catálogo web + admin
 
-Catálogo en línea para Casa Ruiz (venta de productos mexicanos y
-latinoamericanos), con carrito de pedido, checkout simulado, y un panel de
+Catálogo en línea para Casa Ruiz (venta por mayoreo de productos mexicanos y
+latinoamericanos, por caja), sin precios visibles al público, con una
+"Orden" para armar el pedido y enviarlo por WhatsApp, y un panel de
 administración con login para agregar/editar/desactivar productos.
 
 ## Estado actual: dentro de `examenes-giao`, en una ruta oculta
@@ -29,10 +30,16 @@ referencia histórica, ya no es la que está en línea.
 ## Arquitectura (real, Next.js + Supabase)
 
 - **Datos**: tabla `casaruiz_productos` en la misma base de datos Supabase
-  del proyecto (migración `supabase/migrations/0022_casaruiz.sql`), con
-  service_role (`createAdminClient()`) tanto para las páginas públicas
-  como para el admin — mismo patrón que el resto del sistema (RLS
-  habilitado sin políticas, sin acceso anon directo).
+  del proyecto (migración `supabase/migrations/0022_casaruiz.sql`, con
+  ajustes posteriores en `0023_casaruiz_unidad_venta.sql` y
+  `0027_casaruiz_unidad_caja.sql`), con service_role (`createAdminClient()`)
+  tanto para las páginas públicas como para el admin — mismo patrón que el
+  resto del sistema (RLS habilitado sin políticas, sin acceso anon
+  directo). El campo `precio` sigue existiendo (uso interno del admin) pero
+  ya no se muestra en el catálogo público.
+- **Unidad de venta**: por mayoreo, en `caja` (default para productos
+  nuevos) — el admin puede elegir `unidad`/`kg`/`lb` por producto si algún
+  caso lo requiere; ver `UNIDADES_VENTA` en `src/lib/casaruiz/productos.ts`.
 - **Imágenes**: bucket público `casaruiz-productos` en Supabase Storage
   para las fotos que suba el admin; las 11 fotos originales de este
   directorio se sirven como estáticas desde `public/casaruiz-seed/`.
@@ -43,11 +50,15 @@ referencia histórica, ya no es la que está en línea.
   (`CASARUIZ_ADMIN_SECRET`) — mismo mecanismo que ya usa la sesión de
   examen del participante (`src/lib/exam/session-cookie.ts`), adaptado en
   `src/lib/casaruiz/admin-session.ts`.
-- **Carrito**: `localStorage` del navegador — no se comparte entre
-  visitantes ni se guarda en el servidor.
-- **Checkout**: simulado, no procesa ningún cargo real; solo genera un
-  folio de confirmación.
-- **WhatsApp**: botón flotante con el número real, `+1 813 659 8616`.
+- **Orden**: `localStorage` del navegador (`orden-context.tsx`) — no se
+  comparte entre visitantes ni se guarda en el servidor. No hay checkout ni
+  pago, simulado o real.
+- **Envío del pedido**: al terminar de armar la orden, se pide nombre y
+  contacto del cliente y se abre WhatsApp con la lista de productos y
+  cantidades (en cajas/unidades/kg/lb según cada producto) ya escrita, al
+  número `+1 813 365 6290` (`WHATSAPP_PEDIDOS` en `orden-panel.tsx`) — ese
+  es el número que recibe los pedidos, distinto del botón flotante de
+  contacto general (`+1 813 659 8616`, en `layout.tsx`).
 
 ## Cómo cambiar la contraseña del admin o la ruta oculta
 

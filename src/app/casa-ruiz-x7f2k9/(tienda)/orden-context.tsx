@@ -2,40 +2,39 @@
 
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
-export type ItemCarrito = {
+export type ItemOrden = {
   idProducto: number;
   sku: string;
   nombre: string;
-  precio: number;
   imagenUrl: string | null;
+  unidadVenta: string;
   cantidad: number;
 };
 
-type CarritoContextValue = {
-  items: ItemCarrito[];
-  agregar: (item: Omit<ItemCarrito, "cantidad">, cantidad?: number) => void;
+type OrdenContextValue = {
+  items: ItemOrden[];
+  agregar: (item: Omit<ItemOrden, "cantidad">, cantidad?: number) => void;
   quitar: (idProducto: number) => void;
   cambiarCantidad: (idProducto: number, cantidad: number) => void;
   vaciar: () => void;
   totalItems: number;
-  totalPrecio: number;
   abierto: boolean;
-  abrirCarrito: () => void;
-  cerrarCarrito: () => void;
+  abrirOrden: () => void;
+  cerrarOrden: () => void;
 };
 
-const CarritoContext = createContext<CarritoContextValue | null>(null);
-const STORAGE_KEY = "casaruiz_carrito";
+const OrdenContext = createContext<OrdenContextValue | null>(null);
+const STORAGE_KEY = "casaruiz_orden";
 
-export function CarritoProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<ItemCarrito[]>([]);
+export function OrdenProvider({ children }: { children: React.ReactNode }) {
+  const [items, setItems] = useState<ItemOrden[]>([]);
   const [listo, setListo] = useState(false);
   const [abierto, setAbierto] = useState(false);
 
   // Carga inicial desde localStorage — deliberadamente después del montaje
   // (no en el render ni en el initializer de useState) para que el primer
   // render del cliente coincida con el HTML del servidor (que siempre
-  // arranca vacío) y no haya mismatch de hidratación; el carrito real
+  // arranca vacío) y no haya mismatch de hidratación; la orden real
   // aparece un instante después, ya en el navegador.
   useEffect(() => {
     try {
@@ -43,7 +42,7 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza con localStorage (sistema externo), justo el caso que la regla permite
       if (raw) setItems(JSON.parse(raw));
     } catch {
-      // localStorage no disponible o corrupto — el carrito arranca vacío.
+      // localStorage no disponible o corrupto — la orden arranca vacía.
     }
     setListo(true);
   }, []);
@@ -53,21 +52,19 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
-      // silencioso — el carrito sigue funcionando en memoria aunque no persista
+      // silencioso — la orden sigue funcionando en memoria aunque no persista
     }
   }, [items, listo]);
 
-  const value = useMemo<CarritoContextValue>(() => {
+  const value = useMemo<OrdenContextValue>(() => {
     const totalItems = items.reduce((acc, it) => acc + it.cantidad, 0);
-    const totalPrecio = items.reduce((acc, it) => acc + it.cantidad * it.precio, 0);
 
     return {
       items,
       totalItems,
-      totalPrecio,
       abierto,
-      abrirCarrito: () => setAbierto(true),
-      cerrarCarrito: () => setAbierto(false),
+      abrirOrden: () => setAbierto(true),
+      cerrarOrden: () => setAbierto(false),
       agregar: (item, cantidad = 1) => {
         setItems((prev) => {
           const existente = prev.find((it) => it.idProducto === item.idProducto);
@@ -92,11 +89,11 @@ export function CarritoProvider({ children }: { children: React.ReactNode }) {
     };
   }, [items, abierto]);
 
-  return <CarritoContext.Provider value={value}>{children}</CarritoContext.Provider>;
+  return <OrdenContext.Provider value={value}>{children}</OrdenContext.Provider>;
 }
 
-export function useCarrito() {
-  const ctx = useContext(CarritoContext);
-  if (!ctx) throw new Error("useCarrito debe usarse dentro de <CarritoProvider>");
+export function useOrden() {
+  const ctx = useContext(OrdenContext);
+  if (!ctx) throw new Error("useOrden debe usarse dentro de <OrdenProvider>");
   return ctx;
 }

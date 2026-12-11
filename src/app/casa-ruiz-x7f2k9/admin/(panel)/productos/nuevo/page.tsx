@@ -1,8 +1,12 @@
 import Link from "next/link";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { obtenerConfiguracion } from "@/lib/casaruiz/config";
 import { ProductoForm } from "../../producto-form";
 import { crearProducto } from "../../../actions";
 
-export default function NuevoProductoPage() {
+export default async function NuevoProductoPage() {
+  const config = await obtenerConfiguracion(createAdminClient());
+
   return (
     <div>
       <Link
@@ -13,7 +17,7 @@ export default function NuevoProductoPage() {
         ← Volver a productos
       </Link>
       <h1 className="font-display mb-6 text-2xl font-bold">Nuevo producto</h1>
-      <ProductoForm action={crearProducto} />
+      <ProductoForm unidadesActivas={config.unidades_activas} action={crearProducto} />
     </div>
   );
 }

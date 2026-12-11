@@ -3,19 +3,29 @@
 import Link from "next/link";
 import { AccionBoton } from "@/components/accion-boton";
 import { formatoPrecio, sufijoUnidadVenta } from "@/lib/casaruiz/productos";
-import { desactivarProducto, reactivarProducto } from "../actions";
+import { desactivarProducto, reactivarProducto, alternarPromocionProducto } from "../actions";
 import type { Producto } from "@/lib/casaruiz/productos";
 
 export function FilaProducto({ producto }: { producto: Producto }) {
+  const portada = producto.imagenes[0] ?? null;
+
   return (
     <tr className="border-b last:border-0" style={{ borderColor: "hsl(var(--border))" }}>
       <td className="px-4 py-3">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-md" style={{ background: "hsl(var(--muted))" }}>
-            {producto.imagen_url ? (
+          <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-md" style={{ background: "hsl(var(--muted))" }}>
+            {portada ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={producto.imagen_url} alt={producto.nombre} className="h-full w-full object-cover" />
+              <img src={portada} alt={producto.nombre} className="h-full w-full object-cover" />
             ) : null}
+            {producto.imagenes.length > 1 && (
+              <span
+                className="absolute bottom-0 right-0 rounded-tl-md px-1 text-[10px] font-bold"
+                style={{ background: "hsl(var(--card) / 0.9)", color: "hsl(var(--muted-foreground))" }}
+              >
+                +{producto.imagenes.length - 1}
+              </span>
+            )}
           </div>
           <div>
             <p className="font-medium">{producto.nombre}</p>
@@ -72,6 +82,13 @@ export function FilaProducto({ producto }: { producto: Producto }) {
               silencioso
             />
           )}
+          <AccionBoton
+            action={alternarPromocionProducto.bind(null, producto.id_producto, !producto.en_promocion)}
+            label={producto.en_promocion ? "Quitar promoción" : "Poner en promoción"}
+            pendingLabel="Guardando…"
+            className="text-sm font-medium"
+            silencioso
+          />
         </div>
       </td>
     </tr>

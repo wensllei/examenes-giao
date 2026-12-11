@@ -22,6 +22,7 @@ export function formatoPrecio(precio: number): string {
 }
 
 export const UNIDADES_VENTA = [
+  { valor: "caja", etiqueta: "Por caja (mayoreo)" },
   { valor: "unidad", etiqueta: "Por unidad" },
   { valor: "kg", etiqueta: "Por kilo" },
   { valor: "lb", etiqueta: "Por libra" },
@@ -29,10 +30,28 @@ export const UNIDADES_VENTA = [
 
 export type UnidadVenta = (typeof UNIDADES_VENTA)[number]["valor"];
 
-/** Cómo mostrar el precio según la unidad de venta — "$3.99 c/u",
- * "$3.99 / kg", "$3.99 / lb". */
+/** Cómo se muestra la unidad de venta en el catálogo público, sin precio —
+ * "Caja", "Unidad", "Kilo", "Libra". */
+export function etiquetaUnidadVenta(unidad: string): string {
+  return UNIDADES_VENTA.find((u) => u.valor === unidad)?.etiqueta.replace(/^Por /, "") ?? "Caja";
+}
+
+/** Cómo mostrar el precio según la unidad de venta — "$3.99 / caja",
+ * "$3.99 c/u", "$3.99 / kg", "$3.99 / lb". Solo se usa en el admin: el
+ * catálogo público ya no muestra precios. */
 export function sufijoUnidadVenta(unidad: string): string {
+  if (unidad === "caja") return "/ caja";
   if (unidad === "kg") return "/ kg";
   if (unidad === "lb") return "/ lb";
   return "c/u";
+}
+
+/** Palabra de unidad para un renglón de pedido, con plural cuando aplica —
+ * "2 cajas", "1 caja", "3 kg", "1 unidad". */
+export function palabraUnidadVenta(unidad: string, cantidad: number): string {
+  const plural = cantidad !== 1;
+  if (unidad === "unidad") return plural ? "unidades" : "unidad";
+  if (unidad === "kg") return "kg";
+  if (unidad === "lb") return "lb";
+  return plural ? "cajas" : "caja";
 }
