@@ -46,10 +46,9 @@ export function Catalogo({ productos, campanas }: { productos: Producto[]; campa
     <div>
       {/* El banner de campaña (si hay alguna activa) va primero, antes que
        * el Hero — si no hay campaña, el Hero queda igual que antes, siendo
-       * lo primero que se ve después del navbar. */}
-      {campanas.map(({ campana, productos: prods }) => (
-        <SeccionCampana key={campana.id_campana} campana={campana} productos={prods} />
-      ))}
+       * lo primero que se ve después del navbar. Con varias campañas, se
+       * muestra una a la vez (carrusel con puntos), nunca apiladas. */}
+      <CarruselCampanas campanas={campanas} />
 
       {/* Hero — con el buscador, justo antes de que empiece el catálogo. */}
       <section
@@ -59,7 +58,7 @@ export function Catalogo({ productos, campanas }: { productos: Producto[]; campa
         <div className="mx-auto max-w-6xl px-4 py-14 text-center sm:px-6">
           <p className="badge badge-accent">Venta de productos mexicanos y latinoamericanos</p>
           <h1 className="font-display mt-4 text-4xl font-bold sm:text-5xl">
-            El sabor de casa, a un pedido de distancia
+            Productos 100% mexicanos, venta al mayoreo y menudeo
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base" style={{ color: "hsl(var(--muted-foreground))" }}>
             Frijoles, aguas minerales, chiles secos y más — todo lo que buscas para tu cocina
@@ -362,15 +361,60 @@ function TarjetaProductoCompacta({ producto }: { producto: Producto }) {
   );
 }
 
+const AVANCE_AUTOMATICO_MS = 6000;
+
+/** Varias campañas activas se muestran una a la vez, nunca apiladas — los
+ * puntos y flechas sobre el banner cambian cuál se ve, igual que un
+ * carrusel de hero de Mercado Libre. Avanza sola cada
+ * AVANCE_AUTOMATICO_MS; un `setTimeout` (no `setInterval`) reprogramado en
+ * cada cambio de índice hace que un clic manual también reinicie la
+ * cuenta, en vez de competir con el avance automático. */
+function CarruselCampanas({ campanas }: { campanas: CampanaConProductos[] }) {
+  const [indice, setIndice] = useState(0);
+
+  useEffect(() => {
+    if (campanas.length <= 1) return;
+    const id = setTimeout(() => {
+      setIndice((i) => (i + 1) % campanas.length);
+    }, AVANCE_AUTOMATICO_MS);
+    return () => clearTimeout(id);
+  }, [indice, campanas.length]);
+
+  if (campanas.length === 0) return null;
+  const actual = campanas[Math.min(indice, campanas.length - 1)];
+
+  return (
+    <SeccionCampana
+      // La key fuerza a React a montar la sección de nuevo en cada cambio
+      // de campaña — así la animación de aparición (en casaruiz.css) se
+      // reproduce cada vez, no solo la primera.
+      key={actual.campana.id_campana}
+      campana={actual.campana}
+      productos={actual.productos}
+      indicadores={
+        campanas.length > 1 ? { total: campanas.length, actual: indice, onCambiar: setIndice } : undefined
+      }
+    />
+  );
+}
+
 /** Una campaña: banner de fondo a todo lo ancho con degradado hacia abajo
  * (para que no corte en seco contra el fondo de la página), carrusel de
  * sus productos, y un botón "Ver todos" que abre una ventana con el grid
  * completo. */
-function SeccionCampana({ campana, productos }: { campana: Campana; productos: Producto[] }) {
+function SeccionCampana({
+  campana,
+  productos,
+  indicadores,
+}: {
+  campana: Campana;
+  productos: Producto[];
+  indicadores?: { total: number; actual: number; onCambiar: (i: number) => void };
+}) {
   const [modalAbierto, setModalAbierto] = useState(false);
 
   return (
-    <section className="relative mb-4">
+    <section className="campana-animada relative mb-4">
       {campana.imagen_url && (
         <div className="relative aspect-[4/1] w-full overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -379,6 +423,41 @@ function SeccionCampana({ campana, productos }: { campana: Campana; productos: P
             className="absolute inset-x-0 bottom-0 h-16 sm:h-24"
             style={{ background: "linear-gradient(to bottom, transparent, hsl(var(--background)) 90%)" }}
           />
+          {indicadores && (
+            <>
+              <button
+                type="button"
+                onClick={() => indicadores.onCambiar((indicadores.actual - 1 + indicadores.total) % indicadores.total)}
+                className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-lg shadow-md sm:left-4"
+                style={{ background: "rgba(0,0,0,0.35)", color: "#fff" }}
+                aria-label="Campaña anterior"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                onClick={() => indicadores.onCambiar((indicadores.actual + 1) % indicadores.total)}
+                className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-lg shadow-md sm:right-4"
+                style={{ background: "rgba(0,0,0,0.35)", color: "#fff" }}
+                aria-label="Siguiente campaña"
+              >
+                ›
+              </button>
+              <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5 sm:bottom-5">
+                {Array.from({ length: indicadores.total }).map((_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => indicadores.onCambiar(i)}
+                    className="h-2 w-2 rounded-full transition-opacity"
+                    style={{ background: "#fff", opacity: i === indicadores.actual ? 1 : 0.45 }}
+                    aria-label={`Ver campaña ${i + 1} de ${indicadores.total}`}
+                    aria-current={i === indicadores.actual}
+                  />
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
 
