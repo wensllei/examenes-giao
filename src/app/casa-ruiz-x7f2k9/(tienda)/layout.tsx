@@ -52,7 +52,7 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
 
         <main className="flex-1">{children}</main>
 
-        <footer className="border-t" style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--muted))" }}>
+        <footer style={{ background: "hsl(var(--nav-bg))", color: "hsl(var(--nav-foreground))" }}>
           <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3">
             <div>
               <div className="flex items-center gap-2">
@@ -60,27 +60,30 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
                 <img src="/casaruiz-seed/logo.jpg" alt="Casa Ruiz" width={32} height={32} className="h-8 w-8 rounded-full object-cover" />
                 <span className="font-display text-lg font-bold">Casa Ruiz</span>
               </div>
-              <p className="mt-3 max-w-xs text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
+              <p className="mt-3 max-w-xs text-sm" style={{ color: "hsl(var(--nav-foreground) / 0.8)" }}>
                 Venta de productos mexicanos y latinoamericanos: abarrotes, bebidas, hierbas y especias.
               </p>
             </div>
-            <div className="text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
-              <p className="font-display mb-2 font-bold" style={{ color: "hsl(var(--foreground))" }}>
+            <div className="text-sm" style={{ color: "hsl(var(--nav-foreground) / 0.8)" }}>
+              <p className="font-display mb-2 font-bold" style={{ color: "hsl(var(--nav-foreground))" }}>
                 Contacto
               </p>
               <p>Tel: 1 (800) 761-RUIZ (7849)</p>
               <p>contacto@casaruiz.com</p>
               <p>Lunes a sábado, 9:00 am – 7:00 pm</p>
             </div>
-            <div className="text-sm" style={{ color: "hsl(var(--muted-foreground))" }}>
-              <p className="font-display mb-2 font-bold" style={{ color: "hsl(var(--foreground))" }}>
+            <div className="text-sm" style={{ color: "hsl(var(--nav-foreground) / 0.8)" }}>
+              <p className="font-display mb-2 font-bold" style={{ color: "hsl(var(--nav-foreground))" }}>
                 Casa Ruiz
               </p>
               <p>Pedidos por WhatsApp o desde este catálogo.</p>
               <p>Entrega a coordinar al confirmar tu pedido.</p>
             </div>
           </div>
-          <div className="border-t px-4 py-4 text-center text-xs sm:px-6" style={{ borderColor: "hsl(var(--border))", color: "hsl(var(--muted-foreground))" }}>
+          <div
+            className="border-t px-4 py-4 text-center text-xs sm:px-6"
+            style={{ borderColor: "hsl(var(--nav-foreground) / 0.2)", color: "hsl(var(--nav-foreground) / 0.8)" }}
+          >
             © 2026 Casa Ruiz. Todos los derechos reservados.
           </div>
         </footer>

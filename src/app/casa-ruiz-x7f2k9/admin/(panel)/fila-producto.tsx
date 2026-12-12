@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { AccionBoton } from "@/components/accion-boton";
 import { formatoPrecio, sufijoUnidadVenta } from "@/lib/casaruiz/productos";
-import { desactivarProducto, reactivarProducto, alternarPromocionProducto } from "../actions";
+import { desactivarProducto, reactivarProducto } from "../actions";
 import type { Producto } from "@/lib/casaruiz/productos";
 
 export function FilaProducto({ producto }: { producto: Producto }) {
@@ -29,7 +29,6 @@ export function FilaProducto({ producto }: { producto: Producto }) {
           </div>
           <div>
             <p className="font-medium">{producto.nombre}</p>
-            {producto.en_promocion && <span className="badge badge-accent mt-0.5">Promoción</span>}
           </div>
         </div>
       </td>
@@ -82,13 +81,6 @@ export function FilaProducto({ producto }: { producto: Producto }) {
               silencioso
             />
           )}
-          <AccionBoton
-            action={alternarPromocionProducto.bind(null, producto.id_producto, !producto.en_promocion)}
-            label={producto.en_promocion ? "Quitar promoción" : "Poner en promoción"}
-            pendingLabel="Guardando…"
-            className="text-sm font-medium"
-            silencioso
-          />
         </div>
       </td>
     </tr>

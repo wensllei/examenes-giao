@@ -19,7 +19,7 @@ const BASE = "/casa-ruiz-x7f2k9/admin";
 /** Exige sesión válida y devuelve el id_admin de quien está actuando —
  * algunas acciones (ej. desactivarUsuarioAdmin) lo necesitan para evitar
  * que un admin se desactive a sí mismo y se quede sin acceso. */
-async function requireAdminCasaRuiz(): Promise<number> {
+export async function requireAdminCasaRuiz(): Promise<number> {
   const id = await idAdminActual();
   if (id === null) {
     redirect(`${BASE}/login`);
@@ -475,30 +475,3 @@ export async function actualizarConfiguracion(
   return { error: null, success: true, message: "Configuración guardada." };
 }
 
-/** Prende/apaga la promoción de un producto sin pasar por el form completo
- * de edición — botón directo en la tabla de productos. */
-export async function alternarPromocionProducto(
-  idProducto: number,
-  nuevoValor: boolean,
-  _prevState: ActionState,
-  _formData: FormData
-): Promise<ActionState> {
-  await requireAdminCasaRuiz();
-
-  const supabase = createAdminClient();
-  const { error } = await supabase
-    .from("casaruiz_productos")
-    .update({ en_promocion: nuevoValor, updated_at: new Date().toISOString() })
-    .eq("id_producto", idProducto);
-
-  revalidatePath(BASE);
-
-  if (error) {
-    console.error("[alternarPromocionProducto]", error);
-    return { success: false, message: "No se pudo actualizar la promoción." };
-  }
-  return {
-    success: true,
-    message: nuevoValor ? "Producto puesto en promoción." : "Producto quitado de promoción.",
-  };
-}

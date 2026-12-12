@@ -3,10 +3,13 @@
 import { useMemo, useState } from "react";
 import type { Producto } from "@/lib/casaruiz/productos";
 import { etiquetaUnidadVenta } from "@/lib/casaruiz/productos";
+import type { Campana } from "@/lib/casaruiz/campanas";
 import { useOrden } from "./orden-context";
 import { useToast } from "@/components/toast/toast-context";
 
-export function Catalogo({ productos }: { productos: Producto[] }) {
+type CampanaConProductos = { campana: Campana; productos: Producto[] };
+
+export function Catalogo({ productos, campanas }: { productos: Producto[]; campanas: CampanaConProductos[] }) {
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState("todas");
   const [clasificacion, setClasificacion] = useState("todas");
@@ -20,7 +23,13 @@ export function Catalogo({ productos }: { productos: Producto[] }) {
     return Array.from(new Set(base.map((p) => p.clasificacion))).sort();
   }, [productos, categoria]);
 
-  const enPromocion = useMemo(() => productos.filter((p) => p.en_promocion), [productos]);
+  const idsEnPromocion = useMemo(() => {
+    const set = new Set<number>();
+    for (const { productos: prods } of campanas) {
+      for (const p of prods) set.add(p.id_producto);
+    }
+    return set;
+  }, [campanas]);
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
@@ -62,17 +71,29 @@ export function Catalogo({ productos }: { productos: Producto[] }) {
         </div>
       </section>
 
-      {enPromocion.length > 0 && (
-        <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-          <div className="mb-5 flex items-center gap-3">
-            <h2 className="font-display text-2xl font-bold">En promoción</h2>
-            <span className="badge badge-accent">Ofertas activas</span>
-          </div>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {enPromocion.map((p) => (
-              <TarjetaProducto key={p.id_producto} producto={p} />
-            ))}
-          </div>
+      {campanas.length > 0 && (
+        <section className="mx-auto flex max-w-6xl flex-col gap-12 px-4 py-10 sm:px-6">
+          {campanas.map(({ campana, productos: prods }) => (
+            <div key={campana.id_campana}>
+              {campana.imagen_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={campana.imagen_url}
+                  alt={campana.nombre}
+                  className="mb-5 h-40 w-full rounded-lg object-cover sm:h-56"
+                />
+              )}
+              <div className="mb-5 flex items-center gap-3">
+                <h2 className="font-display text-2xl font-bold">{campana.nombre}</h2>
+                <span className="badge badge-accent">Promoción</span>
+              </div>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                {prods.map((p) => (
+                  <TarjetaProducto key={p.id_producto} producto={p} enPromocion />
+                ))}
+              </div>
+            </div>
+          ))}
         </section>
       )}
 
@@ -117,7 +138,7 @@ export function Catalogo({ productos }: { productos: Producto[] }) {
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {filtrados.map((p) => (
-              <TarjetaProducto key={p.id_producto} producto={p} />
+              <TarjetaProducto key={p.id_producto} producto={p} enPromocion={idsEnPromocion.has(p.id_producto)} />
             ))}
           </div>
         )}
@@ -126,7 +147,7 @@ export function Catalogo({ productos }: { productos: Producto[] }) {
   );
 }
 
-function TarjetaProducto({ producto }: { producto: Producto }) {
+function TarjetaProducto({ producto, enPromocion }: { producto: Producto; enPromocion: boolean }) {
   const { agregar } = useOrden();
   const { showToast } = useToast();
   const portada = producto.imagenes[0] ?? null;
@@ -156,9 +177,9 @@ function TarjetaProducto({ producto }: { producto: Producto }) {
             Sin imagen
           </div>
         )}
-        {producto.en_promocion && <span className="badge badge-accent absolute left-2 top-2">Promoción</span>}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
+        {enPromocion && <span className="badge badge-accent self-start">Promoción</span>}
         <p className="font-mono-data text-[11px]" style={{ color: "hsl(var(--muted-foreground))" }}>
           {producto.sku}
         </p>
@@ -175,8 +196,13 @@ function TarjetaProducto({ producto }: { producto: Producto }) {
           <span className="badge" style={{ color: "hsl(var(--muted-foreground))" }}>
             Se vende por {etiquetaUnidadVenta(producto.unidad_venta).toLowerCase()}
           </span>
-          <button type="button" className="btn btn-primary px-3 py-1.5 text-xs" onClick={handleAgregar}>
-            Agregar
+          <button
+            type="button"
+            className="btn btn-primary h-7 w-7 p-0 text-base leading-none"
+            onClick={handleAgregar}
+            aria-label={`Agregar ${producto.nombre} a tu orden`}
+          >
+            +
           </button>
         </div>
       </div>

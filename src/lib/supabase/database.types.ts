@@ -202,6 +202,72 @@ export type Database = {
         }
         Relationships: []
       }
+      casaruiz_campana_productos: {
+        Row: {
+          created_at: string
+          id_campana: number
+          id_producto: number
+        }
+        Insert: {
+          created_at?: string
+          id_campana: number
+          id_producto: number
+        }
+        Update: {
+          created_at?: string
+          id_campana?: number
+          id_producto?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "casaruiz_campana_productos_id_campana_fkey"
+            columns: ["id_campana"]
+            isOneToOne: false
+            referencedRelation: "casaruiz_campanas"
+            referencedColumns: ["id_campana"]
+          },
+          {
+            foreignKeyName: "casaruiz_campana_productos_id_producto_fkey"
+            columns: ["id_producto"]
+            isOneToOne: false
+            referencedRelation: "casaruiz_productos"
+            referencedColumns: ["id_producto"]
+          },
+        ]
+      }
+      casaruiz_campanas: {
+        Row: {
+          activa: boolean
+          created_at: string
+          fecha_fin: string
+          fecha_inicio: string
+          id_campana: number
+          imagen_url: string | null
+          nombre: string
+          updated_at: string
+        }
+        Insert: {
+          activa?: boolean
+          created_at?: string
+          fecha_fin: string
+          fecha_inicio: string
+          id_campana?: never
+          imagen_url?: string | null
+          nombre: string
+          updated_at?: string
+        }
+        Update: {
+          activa?: boolean
+          created_at?: string
+          fecha_fin?: string
+          fecha_inicio?: string
+          id_campana?: never
+          imagen_url?: string | null
+          nombre?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       casaruiz_productos: {
         Row: {
           activo: boolean
@@ -209,7 +275,6 @@ export type Database = {
           clasificacion: string
           codigo_barra: string
           created_at: string
-          en_promocion: boolean
           id_producto: number
           imagenes: string[]
           nombre: string
@@ -226,7 +291,6 @@ export type Database = {
           clasificacion: string
           codigo_barra: string
           created_at?: string
-          en_promocion?: boolean
           id_producto?: never
           imagenes?: string[]
           nombre: string
@@ -243,7 +307,6 @@ export type Database = {
           clasificacion?: string
           codigo_barra?: string
           created_at?: string
-          en_promocion?: boolean
           id_producto?: never
           imagenes?: string[]
           nombre?: string

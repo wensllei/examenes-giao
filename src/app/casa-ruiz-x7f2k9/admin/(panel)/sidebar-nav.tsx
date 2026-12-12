@@ -27,6 +27,15 @@ const ENLACES = [
     ),
   },
   {
+    href: "/casa-ruiz-x7f2k9/admin/promociones",
+    label: "Promociones",
+    icon: (
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M12 2.5 14.4 8l6 .9-4.3 4.2 1 5.9-5.1-2.7L6.9 19l1-5.9L3.6 8.9l6-.9Z" />
+      </svg>
+    ),
+  },
+  {
     href: "/casa-ruiz-x7f2k9/admin/usuarios",
     label: "Usuarios",
     icon: (
@@ -48,7 +57,7 @@ const ENLACES = [
   },
 ] as const;
 
-export function SidebarNav() {
+export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
 
   return (
@@ -62,6 +71,7 @@ export function SidebarNav() {
           <Link
             key={item.href}
             href={item.href}
+            onClick={onNavigate}
             className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors"
             style={
               activo
