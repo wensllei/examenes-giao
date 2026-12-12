@@ -101,6 +101,9 @@ function leerArchivosImagen(formData: FormData): File[] {
 
 function leerCamposProducto(formData: FormData) {
   const unidad_venta = String(formData.get("unidad_venta") ?? "caja").trim();
+  const zoomCrudo = Number(formData.get("imagen_zoom"));
+  const imagen_zoom = Number.isFinite(zoomCrudo) ? Math.min(3, Math.max(1, zoomCrudo)) : 1;
+
   return {
     sku: String(formData.get("sku") ?? "").trim(),
     codigo_barra: String(formData.get("codigo_barra") ?? "").trim(),
@@ -109,6 +112,7 @@ function leerCamposProducto(formData: FormData) {
     clasificacion: String(formData.get("clasificacion") ?? "").trim(),
     precio: Number(formData.get("precio")),
     unidad_venta,
+    imagen_zoom,
     // Peso/volumen solo tienen sentido cuando se vende "por unidad" — si
     // cambian a kg/lb se limpian, para no dejar datos huérfanos.
     peso: unidad_venta === "unidad" ? String(formData.get("peso") ?? "").trim() || null : null,

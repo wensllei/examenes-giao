@@ -211,6 +211,16 @@
   box-shadow: 0 14px 34px -6px rgb(31 168 85 / 0.6);
 }
 
+/* Carrusel de productos de campaña — scroll horizontal sin barra visible,
+ * las flechas izquierda/derecha son suficiente affordance de navegación. */
+.casaruiz .scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.casaruiz .scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .casaruiz * {
     transition: none !important;

@@ -16,7 +16,12 @@ export function FilaProducto({ producto }: { producto: Producto }) {
           <div className="relative h-10 w-10 flex-shrink-0 overflow-hidden rounded-md" style={{ background: "hsl(var(--muted))" }}>
             {portada ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={portada} alt={producto.nombre} className="h-full w-full object-cover" />
+              <img
+                src={portada}
+                alt={producto.nombre}
+                className="h-full w-full object-cover"
+                style={{ transform: `scale(${producto.imagen_zoom})` }}
+              />
             ) : null}
             {producto.imagenes.length > 1 && (
               <span

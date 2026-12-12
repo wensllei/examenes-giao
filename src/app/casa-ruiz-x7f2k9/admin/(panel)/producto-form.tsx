@@ -25,6 +25,8 @@ export function ProductoForm({
   const sugerencias = CLASIFICACIONES_CASARUIZ[categoria] ?? [];
   const [unidadVenta, setUnidadVenta] = useState(producto?.unidad_venta ?? "caja");
   const [imagenesExistentes, setImagenesExistentes] = useState(producto?.imagenes ?? []);
+  const [zoom, setZoom] = useState(producto?.imagen_zoom ?? 1);
+  const portada = imagenesExistentes[0] ?? null;
 
   // El <select> solo ofrece las unidades activas en Configuración — salvo
   // que el producto ya tenga una unidad que haya quedado desactivada
@@ -178,6 +180,44 @@ export function ProductoForm({
         <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
           Puedes seleccionar varias a la vez — se agregan a las de arriba, no las reemplazan.
         </p>
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-6">
+        <div className="flex flex-1 flex-col gap-2">
+          <label className="flex flex-col gap-1 text-sm font-medium">
+            Acercamiento de la foto de portada
+            <input
+              name="imagen_zoom"
+              type="range"
+              min="1"
+              max="3"
+              step="0.05"
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+              className="w-full"
+            />
+          </label>
+          <p className="text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
+            Para fotos con mucho espacio en blanco alrededor del producto (ej. tomadas de lejos) —
+            acércala aquí sin cambiar el tamaño de la tarjeta en el catálogo. {zoom.toFixed(2)}×
+          </p>
+        </div>
+        {portada && (
+          <div className="flex flex-col items-center gap-1">
+            <div className="relative h-24 w-24 overflow-hidden rounded-md" style={{ background: "hsl(var(--muted))" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={portada}
+                alt="Vista previa de la portada"
+                className="h-full w-full object-cover"
+                style={{ transform: `scale(${zoom})` }}
+              />
+            </div>
+            <span className="text-[11px]" style={{ color: "hsl(var(--muted-foreground))" }}>
+              Vista previa
+            </span>
+          </div>
+        )}
       </div>
 
       {state.error && (

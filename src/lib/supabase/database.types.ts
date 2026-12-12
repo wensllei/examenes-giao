@@ -276,6 +276,7 @@ export type Database = {
           codigo_barra: string
           created_at: string
           id_producto: number
+          imagen_zoom: number
           imagenes: string[]
           nombre: string
           peso: string | null
@@ -292,6 +293,7 @@ export type Database = {
           codigo_barra: string
           created_at?: string
           id_producto?: never
+          imagen_zoom?: number
           imagenes?: string[]
           nombre: string
           peso?: string | null
@@ -308,6 +310,7 @@ export type Database = {
           codigo_barra?: string
           created_at?: string
           id_producto?: never
+          imagen_zoom?: number
           imagenes?: string[]
           nombre?: string
           peso?: string | null
