@@ -374,7 +374,7 @@ function SeccionCampana({ campana, productos }: { campana: Campana; productos: P
       {campana.imagen_url && (
         <div className="relative aspect-[4/1] w-full overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={campana.imagen_url} alt={campana.nombre} className="h-full w-full object-cover" />
+          <img src={campana.imagen_url} alt={campana.nombre} className="h-full w-full object-cover object-top" />
           <div
             className="absolute inset-x-0 bottom-0 h-16 sm:h-24"
             style={{ background: "linear-gradient(to bottom, transparent, hsl(var(--background)) 90%)" }}
