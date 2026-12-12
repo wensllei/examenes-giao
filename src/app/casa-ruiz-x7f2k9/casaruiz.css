@@ -12,14 +12,22 @@
   --muted-foreground: 20 8% 40%;
   --border: 40 15% 88%;
   --input: 40 15% 88%;
-  --primary: 142 45% 30%;
+  /* Rojo y verde sacados directo del logo (#DE172A y #006730) — el verde
+   * ya era prácticamente este mismo tono suavizado para botones; ahora pasa
+   * al navbar (--nav-bg) y el rojo toma el lugar de --primary en los botones. */
+  --primary: 354 70% 45%;
   --primary-foreground: 0 0% 100%;
   --accent: 42 78% 42%;
   --accent-foreground: 20 14% 12%;
   --destructive: 8 72% 42%;
   --destructive-foreground: 0 0% 100%;
-  --ring: 142 45% 30%;
+  --ring: 354 70% 45%;
   --radius: 0.625rem;
+
+  /* Verde de marca del navbar — fijo, no cambia con el toggle claro/oscuro
+   * (es la franja de identidad, no un token de UI). */
+  --nav-bg: 142 45% 30%;
+  --nav-foreground: 0 0% 100%;
 
   background: hsl(var(--background));
   color: hsl(var(--foreground));
@@ -41,13 +49,13 @@
   --muted-foreground: 40 10% 65%;
   --border: 20 10% 22%;
   --input: 20 10% 22%;
-  --primary: 142 40% 48%;
+  --primary: 354 65% 62%;
   --primary-foreground: 20 14% 8%;
   --accent: 42 70% 55%;
   --accent-foreground: 20 14% 8%;
   --destructive: 8 65% 55%;
   --destructive-foreground: 20 14% 8%;
-  --ring: 142 40% 48%;
+  --ring: 354 65% 62%;
 }
 
 .casaruiz h1,

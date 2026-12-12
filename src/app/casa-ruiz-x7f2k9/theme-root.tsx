@@ -73,7 +73,15 @@ export function useCasaRuizTheme() {
   return ctx;
 }
 
-export function ThemeToggle({ className = "btn btn-outline" }: { className?: string }) {
+export function ThemeToggle({
+  className = "btn btn-outline",
+  style,
+}: {
+  className?: string;
+  /** El ícono usa fill="currentColor", así que basta con fijar `color` aquí
+   * para que texto e ícono cambien juntos (ej. en el navbar verde). */
+  style?: React.CSSProperties;
+}) {
   const { theme, toggle } = useCasaRuizTheme();
   const esOscuro = theme === "dark";
 
@@ -82,6 +90,7 @@ export function ThemeToggle({ className = "btn btn-outline" }: { className?: str
       type="button"
       onClick={toggle}
       className={className}
+      style={style}
       aria-label={esOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
       title={esOscuro ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
     >
@@ -89,7 +98,7 @@ export function ThemeToggle({ className = "btn btn-outline" }: { className?: str
         // Modo oscuro activo — luna, un solo trazo relleno (Heroicons
         // solid) en vez de mi primer intento con varios segmentos sueltos,
         // que en algunos navegadores no llegaba a pintarse.
-        <svg viewBox="0 0 24 24" width="20" height="20" style={{ fill: "hsl(var(--foreground))" }} aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" style={{ fill: "currentColor" }} aria-hidden="true">
           <path
             fillRule="evenodd"
             clipRule="evenodd"
@@ -98,7 +107,7 @@ export function ThemeToggle({ className = "btn btn-outline" }: { className?: str
         </svg>
       ) : (
         // Modo claro activo — sol, mismo criterio: un solo trazo relleno.
-        <svg viewBox="0 0 24 24" width="20" height="20" style={{ fill: "hsl(var(--foreground))" }} aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" style={{ fill: "currentColor" }} aria-hidden="true">
           <path
             fillRule="evenodd"
             clipRule="evenodd"

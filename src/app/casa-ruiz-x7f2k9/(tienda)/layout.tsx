@@ -11,7 +11,10 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
   return (
     <OrdenProvider>
       <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 z-30 border-b" style={{ borderColor: "hsl(var(--border))", background: "hsl(var(--background) / 0.92)", backdropFilter: "blur(6px)" }}>
+        <header
+          className="sticky top-0 z-30"
+          style={{ background: "hsl(var(--nav-bg))", color: "hsl(var(--nav-foreground))" }}
+        >
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
             <Link href="/casa-ruiz-x7f2k9" className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -22,16 +25,27 @@ export default function TiendaLayout({ children }: { children: React.ReactNode }
                 height={44}
                 className="h-11 w-11 rounded-full object-cover"
               />
-              <span className="font-display text-xl" style={{ fontWeight: 700 }}>
+              <span className="font-display text-xl" style={{ fontWeight: 700, color: "hsl(var(--nav-foreground))" }}>
                 Casa Ruiz
               </span>
             </Link>
             <nav className="flex items-center gap-4">
-              <Link href="/casa-ruiz-x7f2k9" className="hidden text-sm font-semibold hover:opacity-70 sm:inline">
+              <Link
+                href="/casa-ruiz-x7f2k9"
+                className="hidden text-sm font-semibold hover:opacity-80 sm:inline"
+                style={{ color: "hsl(var(--nav-foreground))" }}
+              >
                 Catálogo
               </Link>
               <OrdenIndicador />
-              <ThemeToggle />
+              <ThemeToggle
+                className="btn"
+                style={{
+                  background: "transparent",
+                  border: "1px solid hsl(var(--nav-foreground) / 0.4)",
+                  color: "hsl(var(--nav-foreground))",
+                }}
+              />
             </nav>
           </div>
         </header>

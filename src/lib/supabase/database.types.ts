@@ -142,6 +142,27 @@ export type Database = {
         }
         Relationships: []
       }
+      casaruiz_login_intentos: {
+        Row: {
+          bloqueado_hasta: string | null
+          intentos_fallidos: number
+          ultimo_intento: string
+          usuario: string
+        }
+        Insert: {
+          bloqueado_hasta?: string | null
+          intentos_fallidos?: number
+          ultimo_intento?: string
+          usuario: string
+        }
+        Update: {
+          bloqueado_hasta?: string | null
+          intentos_fallidos?: number
+          ultimo_intento?: string
+          usuario?: string
+        }
+        Relationships: []
+      }
       casaruiz_pedidos: {
         Row: {
           contacto: string

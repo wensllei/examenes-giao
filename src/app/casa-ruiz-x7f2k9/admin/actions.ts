@@ -10,6 +10,7 @@ import {
   clearCasaRuizAdminCookie,
 } from "@/lib/casaruiz/admin-session";
 import { hashPasswordAdmin, verificarPasswordAdminHash } from "@/lib/casaruiz/admin-password";
+import { minutosBloqueoRestante, registrarIntentoFallido, limpiarIntentos } from "@/lib/casaruiz/login-intentos";
 import { obtenerConfiguracion } from "@/lib/casaruiz/config";
 import type { ActionState, FormActionState } from "@/lib/action-state";
 
@@ -35,6 +36,16 @@ export async function iniciarSesionAdmin(
   if (!usuario || !password) return { error: "Ingresa tu usuario y contraseña." };
 
   const supabase = createAdminClient();
+
+  // Se revisa el bloqueo ANTES de tocar la contraseña — un usuario
+  // bloqueado ni siquiera llega a comparar el hash.
+  const minutosRestantes = await minutosBloqueoRestante(supabase, usuario);
+  if (minutosRestantes !== null) {
+    return {
+      error: `Demasiados intentos fallidos. Intenta de nuevo en ${minutosRestantes} minuto${minutosRestantes === 1 ? "" : "s"}.`,
+    };
+  }
+
   const { data: admin } = await supabase
     .from("casaruiz_admins")
     .select("id_admin, password_hash, activo")
@@ -42,9 +53,11 @@ export async function iniciarSesionAdmin(
     .maybeSingle();
 
   if (!admin || !admin.activo || !verificarPasswordAdminHash(password, admin.password_hash)) {
+    await registrarIntentoFallido(supabase, usuario);
     return { error: "Usuario o contraseña incorrectos." };
   }
 
+  await limpiarIntentos(supabase, usuario);
   await setCasaRuizAdminCookie(admin.id_admin);
   return { error: null, success: true, redirectTo: BASE };
 }
